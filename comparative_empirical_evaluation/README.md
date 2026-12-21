@@ -319,7 +319,7 @@ All assessed pipeline artifacts were reported to be syntactically correct. Howev
 |---|---|---:|---:|
 | T1 | No issue detected | 11 (64.7%) | 14 (77.8%) |
 | T1 | At least one issue detected | 6 (35.3%) | 4 (22.2%) |
-| T2 | No issue detected | 14 (82.4%) | 11 (61.1%) |
+| T2 | No issue detected | 11 (64.7%) | 11 (61.1%) |
 | T2 | At least one issue detected | 3 (17.6%) | 7 (38.9%) |
 
 These counts are descriptive summaries of the annotations, not numerical correctness grades. In particular, deviations in naming conventions and missing energy measurement functionality are not treated as equivalent in severity. The following table characterizes the recorded issues for both tasks:
