@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="measurementDSL" nsURI="http://www.esi.uclm/alarcos/greenteam/measurement/MeasurementDSL"
+    nsPrefix="measurementDSL">
+  <eClassifiers xsi:type="ecore:EClass" name="Improvement">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="platform" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="measurement" eType="#//Measurement"
+        containment="true"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="refactoring" eType="#//Refactoring"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Measurement">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="which" eType="#//Which"
+        containment="true"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="how" eType="#//How" containment="true"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="what" eType="#//What" containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Which">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="approach" eType="#//Approach"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Approach">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="otherTool" eType="#//OtherTool"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="SoftwareApproach" eSuperTypes="#//Approach">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="tool" eType="#//SoftwareTool"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="HardwareApproach" eSuperTypes="#//Approach">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="tool" eType="#//HardwareTool"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="SoftwareTool"/>
+  <eClassifiers xsi:type="ecore:EClass" name="PerfTool" eSuperTypes="#//SoftwareTool">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="config" eType="#//PerfConfig"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="IntelPowerGadgetTool" eSuperTypes="#//SoftwareTool">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="config" eType="#//IPGConfig"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="RAPLTool" eSuperTypes="#//SoftwareTool">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="config" eType="#//RAPLConfig"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="NvidiaSmiTool" eSuperTypes="#//SoftwareTool">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="config" eType="#//NvidiaConfig"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="LIKWIDTool" eSuperTypes="#//SoftwareTool">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="config" eType="#//LIKWIDConfig"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="PCMTool" eSuperTypes="#//SoftwareTool">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="config" eType="#//PCMConfig"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="HardwareTool"/>
+  <eClassifiers xsi:type="ecore:EClass" name="EETTool" eSuperTypes="#//HardwareTool">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="config" eType="#//EETConfig"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="OtherTool">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="config" eType="#//ConfigBlock"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ConfigBlock">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="entries" upperBound="-1"
+        eType="#//ConfigEntry" containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ConfigEntry">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="key" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="values" unique="false"
+        upperBound="-1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="PerfConfig">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="events" unique="false"
+        upperBound="-1" eType="#//PerfEvent"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="interval" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="EETConfig">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="firstValidValue" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="lastValidValue" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="components" unique="false"
+        upperBound="-1" eType="#//EETComponent"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="IPGConfig">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="events" unique="false"
+        upperBound="-1" eType="#//IPGEvent"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="interval" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="RAPLConfig">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="domains" unique="false"
+        upperBound="-1" eType="#//RAPLDomain"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="interval" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="NvidiaConfig">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="gpuMetrics" unique="false"
+        upperBound="-1" eType="#//NvidiaMetric"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="interval" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="LIKWIDConfig">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="events" unique="false"
+        upperBound="-1" eType="#//LIKWIDEvent"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="interval" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="PCMConfig">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="counters" unique="false"
+        upperBound="-1" eType="#//PCMEvent"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="interval" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="How">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="repetitions" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="baseline" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="What">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="jobs" upperBound="-1" eType="#//Job"
+        containment="true"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="stages" upperBound="-1"
+        eType="#//Stage" containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Stage">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="jobs" upperBound="-1" eType="#//Job"
+        containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Job">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="steps" upperBound="-1"
+        eType="#//Step" containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Step">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="index" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Refactoring">
+    <eStructuralFeatures xsi:type="ecore:EReference" name="tool" eType="#//RefactoringTool"
+        containment="true"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="target" eType="#//RefactoringTarget"
+        containment="true"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="rules" upperBound="-1"
+        eType="#//RefactoringRule" containment="true"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="RefactoringTool">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="RefactoringTarget">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="path" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="excludePaths" unique="false"
+        upperBound="-1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="recursive" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="RefactoringRule">
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="name" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="PerfEvent">
+    <eLiterals name="POWER_ENERGY_CORES" literal="power/energy-cores/"/>
+    <eLiterals name="POWER_ENERGY_GPU" value="1" literal="power/energy-gpu/"/>
+    <eLiterals name="POWER_ENERGY_PKG" value="2" literal="power/energy-pkg/"/>
+    <eLiterals name="POWER_ENERGY_PSYS" value="3" literal="power/energy-psys/"/>
+    <eLiterals name="POWER_ENERGY_RAM" value="4" literal="power/energy-ram/"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="EETComponent">
+    <eLiterals name="HDD" literal="hdd"/>
+    <eLiterals name="GRAPHICS_CARD" value="1" literal="graphicsCard"/>
+    <eLiterals name="PROCESS" value="2" literal="process"/>
+    <eLiterals name="MONITOR" value="3" literal="monitor"/>
+    <eLiterals name="DUT" value="4" literal="dut"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="IPGEvent">
+    <eLiterals name="CPU_USAGE" literal="cpuUsage"/>
+    <eLiterals name="RAM_USAGE" value="1" literal="ramUsage"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="RAPLDomain">
+    <eLiterals name="PACKAGE" literal="package"/>
+    <eLiterals name="CORES" value="1" literal="cores"/>
+    <eLiterals name="DRAM" value="2" literal="dram"/>
+    <eLiterals name="PSYS" value="3" literal="psys"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="NvidiaMetric">
+    <eLiterals name="GPU_POWER" literal="gpuPower"/>
+    <eLiterals name="GPU_UTIL" value="1" literal="gpuUtilization"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="LIKWIDEvent">
+    <eLiterals name="POWER_CORES" literal="powerCores"/>
+    <eLiterals name="POWER_PKG" value="1" literal="powerPkg"/>
+    <eLiterals name="POWER_RAM" value="2" literal="powerRam"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="PCMEvent">
+    <eLiterals name="CPU_CYCLES" literal="cpuCycles"/>
+    <eLiterals name="PACKAGE_ENERGY" value="1" literal="packageEnergy"/>
+  </eClassifiers>
+</ecore:EPackage>

@@ -1,0 +1,29 @@
+Manifest-Version: 1.0
+Automatic-Module-Name: uclm.esi.alarcos.greenteam.pipeline
+Bundle-ManifestVersion: 2
+Bundle-Name: uclm.esi.alarcos.greenteam.pipeline
+Bundle-Vendor: My Company
+Bundle-Version: 1.0.0.qualifier
+Bundle-SymbolicName: uclm.esi.alarcos.greenteam.pipeline; singleton:=true
+Bundle-ActivationPolicy: lazy
+Require-Bundle: org.eclipse.xtext,
+ org.eclipse.xtext.xbase,
+ org.eclipse.equinox.common;bundle-version="3.19.0",
+ org.eclipse.emf.ecore,
+ org.eclipse.xtext.xbase.lib;bundle-version="2.38.0",
+ org.eclipse.emf.common,
+ org.antlr.runtime;bundle-version="[3.2.0,3.2.1)"
+Bundle-RequiredExecutionEnvironment: JavaSE-21
+Export-Package: uclm.esi.alarcos.greenteam.pipeline.parser.antlr,
+ uclm.esi.alarcos.greenteam.pipeline.services,
+ uclm.esi.alarcos.greenteam.pipeline.generator,
+ uclm.esi.alarcos.greenteam.pipeline.parser.antlr.lexer,
+ uclm.esi.alarcos.greenteam.pipeline.pipelineDSL.util,
+ uclm.esi.alarcos.greenteam.pipeline.serializer,
+ uclm.esi.alarcos.greenteam.pipeline,
+ uclm.esi.alarcos.greenteam.pipeline.pipelineDSL.impl,
+ uclm.esi.alarcos.greenteam.pipeline.validation,
+ uclm.esi.alarcos.greenteam.pipeline.scoping,
+ uclm.esi.alarcos.greenteam.pipeline.pipelineDSL,
+ uclm.esi.alarcos.greenteam.pipeline.parser.antlr.internal
+Import-Package: org.apache.log4j

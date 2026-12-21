@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="ASCII"?>
+<pipelineDSL:Pipeline xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:pipelineDSL="http://www.esi.uclm/alarcos/greenteam/pipeline/PipelineDSL" jobOrStageVar="stages:">
+  <pipelineConfiguration name="Gitlabpipeline" variableKW="variables:" extendOrInclude="include:">
+    <pplVariables variableKey="GLOBAL_VAR" variableValue="Hello"/>
+    <pplVariables variableKey="ENVIRONMENT" variableValue="production"/>
+    <extendedParameters otherName="local" value="&quot;.common_jobs.yml&quot;"/>
+  </pipelineConfiguration>
+  <stages name="Build" displayName="Build Stage">
+    <jobs name="BuildJob">
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;mkdir -p build&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;javac -version&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;javac src/*.java -d build&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;ls -l build&quot;"/>
+    </jobs>
+    <jobs name="TestJob">
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;java -cp build org.junit.runner.JUnitCore MyTests&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;mkdir -p reports&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;echo 'Test reports generated in reports/'&quot;"/>
+    </jobs>
+  </stages>
+  <stages name="Deploy" displayName="Deploy Stage">
+    <jobs name="DeployJob">
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;scp -r build/* user@server:/opt/myapp/&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;ssh user@server 'systemctl restart myapp.service'&quot;"/>
+    </jobs>
+  </stages>
+</pipelineDSL:Pipeline>

@@ -1,0 +1,69 @@
+name: measurement
+pool:
+  name: ubuntu-latest
+  vmImage: windows-latest
+resources:
+  pipelines:
+  - pipeline: BuildTools
+    source: ToolsPipeline
+    trigger: 'true'
+  repositories:
+  - repository: MyLibsRepo
+    type: git
+    name: Org/MyLibs
+    ref: refs/heads/main
+parameters:
+- name: javaVersion
+  type: string
+  default: '17'
+- name: buildTool
+  type: object
+  default:
+    value:
+      name: maven
+      goals: clean install
+      profiles: dev,prod
+- name: deployment
+  type: object
+  default:
+    value:
+      environment: production
+      timeout: '30'
+- name: notifications
+  type: object
+  default:
+    value:
+      email: team@company.com
+      slack: '#dev-alerts'
+- name: optionalParam
+  type: object
+  default:
+    value: 'true'
+trigger:
+  branches:
+    include:
+    - main
+    - develop
+stages:
+- stage: Build
+  displayName: Build Stage
+  jobs:
+  - job: BuildJob
+    pool:
+      name: ubuntu-latest
+    steps:
+    - checkout: self
+    - task: JavaToolInstaller@0
+      displayName: Setup Java
+  - job: TestJob
+    pool:
+      name: ubuntu-latest
+    steps:
+    - task: CmdLine@2
+      inputs:
+        script: echo "Running unit tests..."
+      displayName: Run Unit Tests
+    - powershell: Write-Host "Hello from PowerShell"
+      displayName: Run PowerShell
+    - bash: echo "Hello from Bash"
+      displayName: Run Bash

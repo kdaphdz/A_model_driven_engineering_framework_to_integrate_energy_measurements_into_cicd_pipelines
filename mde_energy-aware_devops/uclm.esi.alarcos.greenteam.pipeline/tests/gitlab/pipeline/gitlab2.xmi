@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="ASCII"?>
+<pipelineDSL:Pipeline xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:pipelineDSL="http://www.esi.uclm/alarcos/greenteam/pipeline/PipelineDSL" jobOrStageVar="stages:">
+  <pipelineConfiguration variableKW="variables:">
+    <pplVariables variableKey="GLOBAL_VAR" variableValue="Hello"/>
+    <pplVariables variableKey="ENVIRONMENT" variableValue="production"/>
+  </pipelineConfiguration>
+  <stages name="Build" displayName="Build Stage">
+    <jobs name="BuildJob">
+      <jobParameterValues name="rules:">
+        <subParameters name="if:" value="'$CI_COMMIT_BRANCH == &quot;main&quot;'"/>
+        <subParameters name="if:" value="'$CI_COMMIT_BRANCH == &quot;develop&quot;'"/>
+      </jobParameterValues>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;mkdir -p build&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;javac -version&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;javac src/*.java -d build&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;ls -l build&quot;"/>
+    </jobs>
+    <jobs name="BuildJob">
+      <jobParameterValues name="rules:">
+        <subParameters name="if:" value="'$CI_COMMIT_BRANCH == &quot;main&quot;'"/>
+        <subParameters name="if:" value="'$CI_COMMIT_BRANCH == &quot;develop&quot;'"/>
+      </jobParameterValues>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;mkdir -p build&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;javac -version&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;javac src/*.java -d build&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;ls -l build&quot;"/>
+    </jobs>
+    <jobs name="LintJob">
+      <jobParameterValues name="only:">
+        <subParameters otherName="refs" value="&quot;main&quot;"/>
+        <subParameters otherName="refs" value="&quot;develop&quot;"/>
+      </jobParameterValues>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;mkdir -p build&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;javac -version&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;javac src/*.java -d build&quot;"/>
+      <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;ls -l build&quot;"/>
+    </jobs>
+  </stages>
+</pipelineDSL:Pipeline>

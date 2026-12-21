@@ -1,0 +1,226 @@
+module PipelineRefactoringWithMeasurement;
+
+create OUTMRefactoring : PipelineMM
+from
+    ML : MeasurementMM,
+    PL : PipelineMM;
+
+
+rule Pipeline {
+    from
+        r : MeasurementMM!Improvement,
+        p : PipelineMM!Pipeline
+    to
+        outP : PipelineMM!Pipeline (
+            pipelineConfiguration <- thisModule.Configuration(p.pipelineConfiguration),
+            triggers <- p.triggers->select(t | not t.oclIsUndefined())
+                               ->collect(t | thisModule.Event(t)),
+            jobOrStageVar <- p.jobOrStageVar,
+
+            jobs <- if p.jobOrStageVar = 'jobs:'
+                    then Sequence { thisModule.Job(r, p) }
+                    else Sequence{}
+                    endif,
+
+            stages <- if p.jobOrStageVar = 'stages:'
+                      then Sequence { thisModule.Stage(r, p) }
+                      else Sequence{}
+                      endif
+        )
+}
+
+lazy rule Configuration {
+    from
+        c : PipelineMM!Configuration
+    to
+        outC : PipelineMM!Configuration (
+            name <- 'Refactor',
+            runName <- c.runName,
+            defaultShellValue <- c.defaultShellValue,
+            defaultWDValue <- c.defaultWDValue,
+            allPermission <- c.allPermission,
+            indPermissions <- c.indPermissions,
+            concurrency <- c.concurrency,
+            group <- c.group,
+            cancelConcurrence <- c.cancelConcurrence,
+            vmName <- c.vmName,
+            vmImage <- c.vmImage,
+            vmDemands <- c.vmDemands,
+            resources <- c.resources->collect(r | thisModule.Resource(r)),
+            version <- c.version,
+            pplVariables <- c.pplVariables->collect(v | thisModule.Variable(v)),
+            parameterValues <- c.parameterValues->collect(pv | thisModule.ParameterValue(pv)),
+            extendedParameters <- c.extendedParameters->collect(pv | thisModule.ParameterValue(pv))
+        )
+}
+
+lazy rule Resource {
+    from r : PipelineMM!Resource
+    to outR : PipelineMM!Resource (
+        resourceName <- r.resourceName,
+        resourceValues <- r.resourceValues->collect(rv | thisModule.ParameterValue(rv))
+    )
+}
+
+lazy rule ParameterValue {
+    from
+        pv : PipelineMM!ParameterValue
+    to
+        outPV : PipelineMM!ParameterValue (
+            name <- pv.name,
+            otherName <- pv.otherName,
+            value <- pv.value,
+            subParameters <- pv.subParameters->collect(sp | thisModule.ParameterValue(sp))
+        )
+}
+
+lazy rule Variable {
+    from v : PipelineMM!Variable
+    to outV : PipelineMM!Variable (
+        variableKey <- v.variableKey,
+        variableValue <- v.variableValue,
+        name <- v.name,
+        value <- v.value,
+        readonly <- v.readonly,
+        variables <- v.variables->collect(kv | thisModule.KeyValue(kv))
+    )
+}
+
+lazy rule KeyValue {
+    from kv : PipelineMM!KeyValue
+    to outKV : PipelineMM!KeyValue (
+        ID <- kv.ID,
+        AnyData <- kv.AnyData
+    )
+}
+lazy rule Event {
+    from e : PipelineMM!Event
+    to outE : PipelineMM!Event (
+        name <- e.name,
+        simpleEvent <- e.simpleEvent,
+        includedBranches <- e.includedBranches->collect(b | thisModule.Branch(b)),
+        activities <- e.activities->collect(a | thisModule.Activity(a)),
+        batch <- e.batch,
+        autoCancel <- e.autoCancel,
+        workflows <- e.workflows,
+        drafts <- e.drafts,
+        excludedBranches <- e.excludedBranches->collect(b | thisModule.Branch(b)),
+        includedPaths <- e.includedPaths,
+        excludedPaths <- e.excludedPaths,
+        includedTags <- e.includedTags,
+        excludedTags <- e.excludedTags,
+        scheduleNameKW <- e.scheduleNameKW,
+        triggerSchedules <- e.triggerSchedules->collect(ts | thisModule.TriggerSchedule(ts)),
+        workflowTypeKW <- e.workflowTypeKW,
+        workFlowActivities <- e.workFlowActivities->collect(a | thisModule.Activity(a))
+    )
+}
+
+lazy rule Branch {
+    from b : PipelineMM!Branch
+    to outB : PipelineMM!Branch (
+        name <- b.name
+    )
+}
+
+lazy rule Activity {
+    from a : PipelineMM!Activity
+    to outA : PipelineMM!Activity (
+        name <- a.name,
+        activities <- a.activities
+    )
+}
+
+lazy rule TriggerSchedule {
+    from ts : PipelineMM!TriggerSchedule
+    to outTS : PipelineMM!TriggerSchedule (
+        cronValue <- ts.cronValue,
+        displayName <- ts.displayName,
+        includedBranches <- ts.includedBranches->collect(b | thisModule.Branch(b)),
+        excludedBranches <- ts.excludedBranches->collect(b | thisModule.Branch(b)),
+        batch <- ts.batch,
+        always <- ts.always
+    )
+}
+
+lazy rule Stage {
+    from
+        r : ML!Improvement,
+        p : PipelineMM!Pipeline
+    to
+        s : PipelineMM!Stage (
+            name <- 'refactorstage',
+            jobs <- Sequence { thisModule.Job(r, p) }
+        )
+}
+
+
+lazy rule Job {
+    from
+        r : ML!Improvement,
+        p : PipelineMM!Pipeline
+    to
+        j : PipelineMM!Job (
+            name <- 'refactorjob',
+            jobParameterValues <- p.getFirstExecutionParameter()->collect(pv |
+                thisModule.ParameterValueCopy(pv)
+            ),
+            steps <- Sequence {
+                thisModule.Refactor(r)
+            }
+        )
+}
+
+lazy rule ParameterValueCopy {
+    from pv : PipelineMM!ParameterValue
+    to outPV : PipelineMM!ParameterValue (
+        name <- pv.name.toString(),    -- Copia el name como String
+        value <- pv.value,             -- Copia el value
+        subParameters <- 
+            if pv.subParameters->notEmpty() then
+                pv.subParameters->collect(sp | thisModule.ParameterValueCopy(sp))
+            else
+                Sequence{}
+            endif
+    )
+}
+
+helper context PipelineMM!Pipeline def : getFirstExecutionParameter() : Sequence(PipelineMM!ParameterValue) =
+    if self.jobOrStageVar = 'jobs:' then
+        let filtered : Sequence(PipelineMM!ParameterValue) =
+            self.jobs->collect(j | j.jobParameterValues)->flatten()
+            ->select(pv | pv.name.toString().toLowerCase().startsWith('runs-on'))
+        in
+            if filtered->isEmpty() then Sequence{} else Sequence{filtered->first()} endif
+    else
+        let filtered : Sequence(PipelineMM!ParameterValue) =
+            self.stages->collect(s | s.jobs->collect(j | j.jobParameterValues)->flatten())->flatten()
+            ->select(pv | pv.name.toString().toLowerCase().startsWith('pool'))
+        in
+            if filtered->isEmpty() then Sequence{} else Sequence{filtered->first()} endif
+    endif;
+
+
+lazy rule Refactor {
+    from r : ML!Improvement
+    to a : PipelineMM!Script (
+        name <- r.MeasurementName(),
+        command <- '~/runner-config/scripts/refactor.sh ' + 
+                   r.refactoring.tool.name + 
+                   ' "' + 
+                   r.refactoring.rules->iterate(rr; acc : String = '' | 
+                       if acc = '' 
+                       then rr.name 
+                       else acc + ',' + rr.name 
+                       endif
+                   ) + '"'
+    )
+}
+
+
+helper context MeasurementMM!Improvement def : MeasurementName() : String =
+    if self.platform = 'GitHub' or self.platform = 'CircleCI' then
+        'run:'
+    else
+        'script:'
+    endif;

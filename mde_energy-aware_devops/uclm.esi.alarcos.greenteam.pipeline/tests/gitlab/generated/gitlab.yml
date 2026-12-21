@@ -1,0 +1,27 @@
+name: Gitlabpipeline
+variables:
+  GLOBAL_VAR: Hello
+  ENVIRONMENT: production
+include:
+- local: .common_jobs.yml
+stages:
+- Build
+- Deploy
+BuildJob:
+  stage: Build
+  script:
+  - mkdir -p build
+  - javac -version
+  - javac src/*.java -d build
+  - ls -l build
+TestJob:
+  stage: Build
+  script:
+  - java -cp build org.junit.runner.JUnitCore MyTests
+  - mkdir -p reports
+  - echo 'Test reports generated in reports/'
+DeployJob:
+  stage: Deploy
+  script:
+  - scp -r build/* user@server:/opt/myapp/
+  - ssh user@server 'systemctl restart myapp.service'

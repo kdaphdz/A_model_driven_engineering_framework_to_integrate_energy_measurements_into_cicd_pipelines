@@ -1,0 +1,2 @@
+$env:PYTHONPATH = "."; python3 .\db\db_init.py
+$env:PYTHONPATH = "."; python3 .\db\db_test.py

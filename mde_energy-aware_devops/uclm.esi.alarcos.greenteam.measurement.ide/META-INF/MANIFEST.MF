@@ -1,0 +1,15 @@
+Manifest-Version: 1.0
+Automatic-Module-Name: uclm.esi.alarcos.greenteam.measurement.ide
+Bundle-ManifestVersion: 2
+Bundle-Name: uclm.esi.alarcos.greenteam.measurement.ide
+Bundle-Vendor: My Company
+Bundle-Version: 1.0.0.qualifier
+Bundle-SymbolicName: uclm.esi.alarcos.greenteam.measurement.ide; singleton:=true
+Bundle-ActivationPolicy: lazy
+Require-Bundle: uclm.esi.alarcos.greenteam.measurement,
+ org.eclipse.xtext.ide,
+ org.eclipse.xtext.xbase.ide,
+ org.antlr.runtime;bundle-version="[3.2.0,3.2.1)"
+Bundle-RequiredExecutionEnvironment: JavaSE-21
+Export-Package: uclm.esi.alarcos.greenteam.measurement.ide.contentassist.antlr,
+ uclm.esi.alarcos.greenteam.measurement.ide.contentassist.antlr.internal

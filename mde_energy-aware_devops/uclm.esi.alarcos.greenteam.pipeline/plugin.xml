@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.0"?>
+<plugin>
+	<extension point="org.eclipse.emf.ecore.generated_package">
+		<package
+			uri = "http://www.esi.uclm/alarcos/greenteam/pipeline/PipelineDSL"
+			class = "uclm.esi.alarcos.greenteam.pipeline.pipelineDSL.PipelineDSLPackage"
+			genModel = "model/generated/PipelineDSL.genmodel" />
+	</extension>
+</plugin>

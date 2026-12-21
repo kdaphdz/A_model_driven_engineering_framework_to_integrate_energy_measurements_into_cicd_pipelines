@@ -1,0 +1,234 @@
+grammar uclm.esi.alarcos.greenteam.measurement.MeasurementDSL with org.eclipse.xtext.common.Terminals
+
+generate measurementDSL "http://www.esi.uclm/alarcos/greenteam/measurement/MeasurementDSL"
+
+import "http://www.eclipse.org/emf/2002/Ecore" as ecore
+
+Improvement:
+    'platform' ':' platform=Platform
+    'improvement' ':'
+        measurement=Measurement
+        refactoring=Refactoring?
+;
+
+Platform:
+    'GitHub' |
+    'GitLab' |
+    'BitBucket' |
+    'Bamboo' |
+    'CircleCI' |
+    'Azure'
+;
+
+Measurement:
+    'measurement' ':' 
+        which=Which
+        how=How
+        what=What
+;
+
+Which:
+    'which' ':' approach=Approach
+;
+
+Approach:
+    SoftwareApproach | HardwareApproach
+;
+
+SoftwareApproach:
+    'approach' ':' 'software' (tool=SoftwareTool | otherTool=OtherTool)
+;
+
+HardwareApproach:
+    'approach' ':' 'hardware' (tool=HardwareTool | otherTool=OtherTool)
+;
+
+SoftwareTool:
+    PerfTool | IntelPowerGadgetTool | RAPLTool |
+    NvidiaSmiTool | LIKWIDTool | PCMTool
+;
+
+PerfTool:
+    'tool' ':' 'perf'
+    ('config' ':' config=PerfConfig)?
+;
+
+IntelPowerGadgetTool:
+    'tool' ':' 'IntelPowerGadget'
+    ('config' ':' config=IPGConfig)?
+;
+
+RAPLTool:
+    'tool' ':' 'RAPL'
+    ('config' ':' config=RAPLConfig)?
+;
+
+NvidiaSmiTool:
+    'tool' ':' 'nvidiaSmi'
+    ('config' ':' config=NvidiaConfig)?
+;
+
+LIKWIDTool:
+    'tool' ':' 'LIKWID'
+    ('config' ':' config=LIKWIDConfig)?
+;
+
+PCMTool:
+    'tool' ':' 'PCM'
+    ('config' ':' config=PCMConfig)?
+;
+
+HardwareTool:
+    EETTool
+;
+
+EETTool:
+    'tool' ':' 'EET'
+    ('config' ':' config=EETConfig)?
+;
+
+OtherTool:
+    'tool' ':' name=ID
+    ('config' ':' config=ConfigBlock)?
+;
+
+ConfigBlock:
+    (entries+=ConfigEntry)+
+;
+
+ConfigEntry:
+    key=ID ':' values+=ConfigValue (',' values+=ConfigValue)*
+;
+
+ConfigValue:
+    STRING | ID | INT | BOOLEAN
+;
+
+PerfConfig:
+    'events' ':' events+=PerfEvent (',' events+=PerfEvent)*
+    'interval' ':' interval=INT
+;
+
+EETConfig:
+    ('firstValidValue' ':' firstValidValue=INT)?
+    ('lastValidValue' ':' lastValidValue=INT)?
+    ('components' ':' components+=EETComponent (',' components+=EETComponent)*)?
+;
+
+IPGConfig:
+    'events' ':' events+=IPGEvent (',' events+=IPGEvent)*
+    'interval' ':' interval=INT
+;
+
+RAPLConfig:
+    'domains' ':' domains+=RAPLDomain (',' domains+=RAPLDomain)*
+    'interval' ':' interval=INT
+;
+
+NvidiaConfig:
+    'gpuMetrics' ':' gpuMetrics+=NvidiaMetric (',' gpuMetrics+=NvidiaMetric)*
+    'interval' ':' interval=INT
+;
+
+LIKWIDConfig:
+    'events' ':' events+=LIKWIDEvent (',' events+=LIKWIDEvent)*
+    'interval' ':' interval=INT
+;
+
+PCMConfig:
+    'counters' ':' counters+=PCMEvent (',' counters+=PCMEvent)*
+    'interval' ':' interval=INT
+;
+
+How:
+    'how' ':' 
+        'repetitions' ':' repetitions=INT
+        'baseline' ':' baseline=BOOLEAN
+;
+
+What:
+    'what' ':' 
+        (   'jobs' ':' jobs+=Job+
+        |   'stages' ':' stages+=Stage+
+        ) ;
+
+Stage:
+    'stage' ':' name=STRING
+    ('jobs' ':' jobs+=Job+)? ;
+
+
+Job:
+    'job' ':' name=STRING
+    ('steps' ':' steps+=Step (',' steps+=Step)*)?;
+
+Step:
+    index=INT
+;
+
+Refactoring:
+    'refactoring' ':' 
+        tool=RefactoringTool
+        target=RefactoringTarget
+        'rules' ':' rules+=RefactoringRule+
+;
+
+RefactoringTool:
+    'tool' ':' name=STRING
+;
+
+RefactoringTarget:
+    'target' ':' 
+        'path' ':' path=STRING
+        ('excludePaths' ':' excludePaths+=STRING (',' excludePaths+=STRING)*)?
+        'recursive' ':' recursive=BOOLEAN
+;
+
+RefactoringRule:
+    'rule' ':' name=STRING
+;
+
+enum PerfEvent:
+    POWER_ENERGY_CORES='power/energy-cores/' |
+    POWER_ENERGY_GPU='power/energy-gpu/' |
+    POWER_ENERGY_PKG='power/energy-pkg/' |
+    POWER_ENERGY_PSYS='power/energy-psys/' |
+    POWER_ENERGY_RAM='power/energy-ram/'
+;
+
+enum EETComponent:
+    HDD='hdd' |
+    GRAPHICS_CARD='graphicsCard' |
+    PROCESS='process' |
+    MONITOR='monitor' |
+    DUT='dut'
+;
+
+enum IPGEvent:
+    CPU_USAGE='cpuUsage' |
+    RAM_USAGE='ramUsage'
+;
+
+enum RAPLDomain:
+    PACKAGE='package' |
+    CORES='cores' |
+    DRAM='dram' |
+    PSYS='psys'
+;
+
+enum NvidiaMetric:
+    GPU_POWER='gpuPower' |
+    GPU_UTIL='gpuUtilization'
+;
+
+enum LIKWIDEvent:
+    POWER_CORES='powerCores' |
+    POWER_PKG='powerPkg' |
+    POWER_RAM='powerRam'
+;
+
+enum PCMEvent:
+    CPU_CYCLES='cpuCycles' |
+    PACKAGE_ENERGY='packageEnergy'
+;
+
+BOOLEAN returns ecore::EBoolean: 'true' | 'false';

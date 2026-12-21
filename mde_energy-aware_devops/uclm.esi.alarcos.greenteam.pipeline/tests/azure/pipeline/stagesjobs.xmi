@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="ASCII"?>
+<pipelineDSL:Pipeline xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:pipelineDSL="http://www.esi.uclm/alarcos/greenteam/pipeline/PipelineDSL" jobOrStageVar="stages:">
+  <pipelineConfiguration name="measurement" vmName="ubuntu-latest" vmImage="windows-latest">
+    <resources resourceName="pipelines:">
+      <resourceValues name="pipeline:" value="BuildTools">
+        <subParameters otherName="source" value="ToolsPipeline"/>
+        <subParameters name="trigger:" value="true"/>
+      </resourceValues>
+    </resources>
+    <resources resourceName="repositories:">
+      <resourceValues name="repository:" value="MyLibsRepo">
+        <subParameters name="type:" value="git"/>
+        <subParameters name="name:" value="Org/MyLibs"/>
+        <subParameters otherName="ref" value="refs/heads/main"/>
+      </resourceValues>
+    </resources>
+    <parameterValues otherName="javaVersion" value="17"/>
+    <parameterValues otherName="buildTool">
+      <subParameters name="value:">
+        <subParameters name="name:" value="maven"/>
+        <subParameters otherName="goals" value="&quot;clean install&quot;"/>
+        <subParameters otherName="profiles" value="&quot;dev,prod&quot;"/>
+      </subParameters>
+    </parameterValues>
+    <parameterValues name="deployment:">
+      <subParameters name="value:">
+        <subParameters name="environment:" value="production"/>
+        <subParameters name="timeout:" value="30"/>
+      </subParameters>
+    </parameterValues>
+    <parameterValues name="notifications:">
+      <subParameters name="value:">
+        <subParameters otherName="email" value="team@company.com"/>
+        <subParameters otherName="slack" value="&quot;#dev-alerts&quot;"/>
+      </subParameters>
+    </parameterValues>
+    <parameterValues otherName="optionalParam">
+      <subParameters name="value:" value="true"/>
+    </parameterValues>
+  </pipelineConfiguration>
+  <triggers name="push:">
+    <includedBranches name="main"/>
+    <includedBranches name="develop"/>
+  </triggers>
+  <stages name="Build" displayName="Build Stage">
+    <jobs name="BuildJob">
+      <jobParameterValues name="pool:">
+        <subParameters name="name:" value="&quot;ubuntu-latest&quot;"/>
+      </jobParameterValues>
+      <steps xsi:type="pipelineDSL:Script" name="checkout:" command="self"/>
+      <steps xsi:type="pipelineDSL:Script" name="task:" command="JavaToolInstaller@0">
+        <subSteps xsi:type="pipelineDSL:Action" actionKeyword="inputs:">
+          <subSteps xsi:type="pipelineDSL:Action" otherKeyword="versionSpec" actionValue="&quot;17&quot;"/>
+          <subSteps xsi:type="pipelineDSL:Action" otherKeyword="jdkArchitectureOption" actionValue="&quot;x64&quot;"/>
+          <subSteps xsi:type="pipelineDSL:Action" otherKeyword="jdkSourceOption" actionValue="&quot;PreInstalled&quot;"/>
+        </subSteps>
+        <subSteps xsi:type="pipelineDSL:Action" actionKeyword="displayName:" actionValue="&quot;Setup Java&quot;"/>
+      </steps>
+    </jobs>
+    <jobs name="TestJob">
+      <jobParameterValues name="pool:">
+        <subParameters name="name:" value="&quot;ubuntu-latest&quot;"/>
+      </jobParameterValues>
+      <steps xsi:type="pipelineDSL:Script" name="task:" command="CmdLine@2">
+        <subSteps xsi:type="pipelineDSL:Action" actionKeyword="inputs:">
+          <subSteps xsi:type="pipelineDSL:Script" name="script:" command="&quot;echo \&quot;Running unit tests...\&quot;&quot;"/>
+        </subSteps>
+        <subSteps xsi:type="pipelineDSL:Action" actionKeyword="displayName:" actionValue="&quot;Run Unit Tests&quot;"/>
+      </steps>
+      <steps xsi:type="pipelineDSL:Script" name="powershell:" command="&quot;Write-Host \&quot;Hello from PowerShell\&quot;&quot;">
+        <subSteps xsi:type="pipelineDSL:Action" actionKeyword="displayName:" actionValue="&quot;Run PowerShell&quot;"/>
+      </steps>
+      <steps xsi:type="pipelineDSL:Script" name="bash:" command="&quot;echo \&quot;Hello from Bash\&quot;&quot;">
+        <subSteps xsi:type="pipelineDSL:Action" actionKeyword="displayName:" actionValue="&quot;Run Bash&quot;"/>
+      </steps>
+    </jobs>
+  </stages>
+</pipelineDSL:Pipeline>

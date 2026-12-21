@@ -1,0 +1,32 @@
+pipelines:
+  branches:
+    main:
+    - step:
+        name: Build
+        deployment: production
+        services:
+        - docker
+        - redis
+        caches:
+        - node
+        - gradle
+        script:
+        - npm install
+        - npm run build
+        - npm test
+        - echo 'Deployment step'
+    develop:
+    - step:
+        name: Build
+        deployment: production
+        services:
+        - docker
+        - redis
+        caches:
+        - node
+        - gradle
+        script:
+        - npm install
+        - npm run build
+        - npm test
+        - echo 'Deployment step'

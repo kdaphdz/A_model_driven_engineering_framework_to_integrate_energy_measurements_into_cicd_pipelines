@@ -1,0 +1,28 @@
+Manifest-Version: 1.0
+Automatic-Module-Name: uclm.esi.alarcos.greenteam.measurement
+Bundle-ManifestVersion: 2
+Bundle-Name: uclm.esi.alarcos.greenteam.measurement
+Bundle-Vendor: My Company
+Bundle-Version: 1.0.0.qualifier
+Bundle-SymbolicName: uclm.esi.alarcos.greenteam.measurement; singleton:=true
+Bundle-ActivationPolicy: lazy
+Require-Bundle: org.eclipse.xtext,
+ org.eclipse.xtext.xbase,
+ org.eclipse.equinox.common;bundle-version="3.19.0",
+ org.eclipse.emf.ecore,
+ org.eclipse.xtext.xbase.lib;bundle-version="2.38.0",
+ org.eclipse.emf.common,
+ org.antlr.runtime;bundle-version="[3.2.0,3.2.1)"
+Bundle-RequiredExecutionEnvironment: JavaSE-21
+Export-Package: uclm.esi.alarcos.greenteam.measurement.parser.antlr,
+ uclm.esi.alarcos.greenteam.measurement.services,
+ uclm.esi.alarcos.greenteam.measurement.generator,
+ uclm.esi.alarcos.greenteam.measurement.serializer,
+ uclm.esi.alarcos.greenteam.measurement,
+ uclm.esi.alarcos.greenteam.measurement.validation,
+ uclm.esi.alarcos.greenteam.measurement.scoping,
+ uclm.esi.alarcos.greenteam.measurement.parser.antlr.internal,
+ uclm.esi.alarcos.greenteam.measurement.measurementDSL.util,
+ uclm.esi.alarcos.greenteam.measurement.measurementDSL.impl,
+ uclm.esi.alarcos.greenteam.measurement.measurementDSL
+Import-Package: org.apache.log4j

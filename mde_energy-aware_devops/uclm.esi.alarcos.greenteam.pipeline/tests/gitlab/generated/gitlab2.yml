@@ -1,0 +1,26 @@
+variables:
+  GLOBAL_VAR: Hello
+  ENVIRONMENT: production
+stages:
+- Build
+BuildJob:
+  stage: Build
+  script:
+  - mkdir -p build
+  - javac -version
+  - javac src/*.java -d build
+  - ls -l build
+  rules:
+  - if: $CI_COMMIT_BRANCH == "main"
+  - if: $CI_COMMIT_BRANCH == "develop"
+LintJob:
+  stage: Build
+  script:
+  - mkdir -p build
+  - javac -version
+  - javac src/*.java -d build
+  - ls -l build
+  only:
+    refs:
+    - main
+    - develop

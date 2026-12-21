@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="ASCII"?>
+<pipelineDSL:Pipeline xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:pipelineDSL="http://www.esi.uclm/alarcos/greenteam/pipeline/PipelineDSL">
+  <pipelineConfiguration name="measurement" vmName="ubuntu-latest" vmImage="windows-latest" extendOrInclude="extends:">
+    <resources resourceName="pipelines:">
+      <resourceValues name="pipeline:" value="BuildTools">
+        <subParameters otherName="source" value="ToolsPipeline"/>
+        <subParameters name="trigger:" value="true"/>
+      </resourceValues>
+    </resources>
+    <resources resourceName="repositories:">
+      <resourceValues name="repository:" value="MyLibsRepo">
+        <subParameters name="type:" value="git"/>
+        <subParameters name="name:" value="Org/MyLibs"/>
+        <subParameters otherName="ref" value="refs/heads/main"/>
+      </resourceValues>
+    </resources>
+    <parameterValues otherName="javaVersion" value="17"/>
+    <parameterValues otherName="buildTool">
+      <subParameters name="value:">
+        <subParameters name="name:" value="maven"/>
+        <subParameters otherName="goals" value="&quot;clean install&quot;"/>
+        <subParameters otherName="profiles" value="&quot;dev,prod&quot;"/>
+      </subParameters>
+    </parameterValues>
+    <parameterValues name="deployment:">
+      <subParameters name="value:">
+        <subParameters name="environment:" value="production"/>
+        <subParameters name="timeout:" value="30"/>
+      </subParameters>
+    </parameterValues>
+    <parameterValues name="notifications:">
+      <subParameters name="value:">
+        <subParameters otherName="email" value="team@company.com"/>
+        <subParameters otherName="slack" value="&quot;#dev-alerts&quot;"/>
+      </subParameters>
+    </parameterValues>
+    <parameterValues otherName="optionalParam">
+      <subParameters name="value:" value="true"/>
+    </parameterValues>
+    <extendedParameters name="template:" value="BasePipeline.yml"/>
+    <extendedParameters name="parameters:">
+      <subParameters otherName="javaVersion" value="17"/>
+      <subParameters otherName="buildTool">
+        <subParameters name="value:">
+          <subParameters name="name:" value="maven"/>
+          <subParameters otherName="goals" value="&quot;clean install&quot;"/>
+          <subParameters otherName="profiles" value="&quot;dev,prod&quot;"/>
+        </subParameters>
+      </subParameters>
+      <subParameters name="deployment:">
+        <subParameters name="value:">
+          <subParameters name="environment:" value="production"/>
+          <subParameters name="timeout:" value="30"/>
+        </subParameters>
+      </subParameters>
+      <subParameters name="notifications:">
+        <subParameters name="value:">
+          <subParameters otherName="email" value="team@company.com"/>
+          <subParameters otherName="slack" value="&quot;#dev-alerts&quot;"/>
+        </subParameters>
+      </subParameters>
+      <subParameters otherName="optionalParam">
+        <subParameters name="value:" value="true"/>
+      </subParameters>
+    </extendedParameters>
+  </pipelineConfiguration>
+  <triggers name="push:">
+    <includedBranches name="main"/>
+    <includedBranches name="develop"/>
+  </triggers>
+</pipelineDSL:Pipeline>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="ASCII"?>
+<pipelineDSL:Pipeline xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:pipelineDSL="http://www.esi.uclm/alarcos/greenteam/pipeline/PipelineDSL" jobOrStageVar="jobs:">
+  <pipelineConfiguration name="Bitbucket"/>
+  <triggers name="bitbucket:">
+    <includedBranches name="main"/>
+    <includedBranches name="develop"/>
+  </triggers>
+  <jobs name="Build">
+    <jobParameterValues name="deployment:" value="production"/>
+    <jobParameterValues name="services:" value="- docker - redis "/>
+    <jobParameterValues name="caches:" value="- node - gradle "/>
+    <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;npm install&quot;"/>
+    <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;npm run build&quot;"/>
+    <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;npm test&quot;"/>
+    <steps xsi:type="pipelineDSL:Script" name="script:" command="&quot;echo 'Deployment step'&quot;"/>
+  </jobs>
+</pipelineDSL:Pipeline>

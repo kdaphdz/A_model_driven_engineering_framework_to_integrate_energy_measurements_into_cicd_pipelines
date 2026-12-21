@@ -1,0 +1,65 @@
+name: measurement
+pool:
+  name: ubuntu-latest
+  vmImage: windows-latest
+resources:
+  pipelines:
+  - pipeline: BuildTools
+    source: ToolsPipeline
+    trigger: 'true'
+  repositories:
+  - repository: MyLibsRepo
+    type: git
+    name: Org/MyLibs
+    ref: refs/heads/main
+parameters:
+- name: javaVersion
+  type: string
+  default: '17'
+- name: buildTool
+  type: object
+  default:
+    value:
+      name: maven
+      goals: clean install
+      profiles: dev,prod
+- name: deployment
+  type: object
+  default:
+    value:
+      environment: production
+      timeout: '30'
+- name: notifications
+  type: object
+  default:
+    value:
+      email: team@company.com
+      slack: '#dev-alerts'
+- name: optionalParam
+  type: object
+  default:
+    value: 'true'
+extends:
+  template: BasePipeline.yml
+  parameters:
+    javaVersion: '17'
+    buildTool:
+      value:
+        name: maven
+        goals: clean install
+        profiles: dev,prod
+    deployment:
+      value:
+        environment: production
+        timeout: '30'
+    notifications:
+      value:
+        email: team@company.com
+        slack: '#dev-alerts'
+    optionalParam:
+      value: 'true'
+trigger:
+  branches:
+    include:
+    - main
+    - develop

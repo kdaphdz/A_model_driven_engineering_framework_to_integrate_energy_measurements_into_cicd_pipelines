@@ -1,0 +1,41 @@
+# byte-compiled / optimized / dll files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# environment variables
+.env
+.venv/
+venv/
+env/
+
+# logs
+logs/
+*.log
+
+# flask instance folder
+instance/
+
+# pytest cache
+.pytest_cache/
+
+# coverage reports
+htmlcov/
+.coverage
+
+# vscode settings
+.vscode/
+
+# macos files
+.DS_Store
+
+# ignore uploads or other user-generated files
+uploads/
+
+# ignore database files (if any)
+*.db
+
+# ignore egg and build files
+*.egg-info/
+dist/
+build/
