@@ -1,0 +1,147 @@
+[comment encoding = UTF-8 /]
+[module GitHubPipelineGenerator('http://www.esi.uclm/alarcos/gt/pipeline/Pipeline')/]
+
+[**
+ * Generates a GitHub Actions workflow from a Pipeline model.
+ * @param pipeline the pipeline model
+ * @main
+ */]
+[template public GitHubPipelineGenerator(pipeline : pipeline::Pipeline)]
+  [file ('.github/workflows/' + (if (pipeline.pipelineConfiguration <> null and pipeline.pipelineConfiguration.name <> null) then pipeline.pipelineConfiguration.name.replaceAll('[^A-Za-z0-9_-]', '-').replaceAll('-+', '-').replaceAll('^-', '').replaceAll('-$', '') else 'ci' endif) + '.yml', overwrite, 'UTF-8')]
+    [pipeline.renderGitHub('')/]
+  [/file]
+[/template]
+
+[template private renderGitHub(pipeline : pipeline::Pipeline, indent : String)]
+  [if (pipeline.pipelineConfiguration <> null)]
+    [let c : pipeline::Configuration = pipeline.pipelineConfiguration]
+      [indent/]name: '[if (c.name <> null)][c.name/][else]CI[/if]'
+      [if (c.runName <> null)][indent/]run-name: '[c.runName/]'
+      [/if]
+      [if (c.defaultShellValue <> null)]
+        [indent/]defaults:
+        [indent/]  run:
+        [indent/]    shell: '[c.defaultShellValue/]'
+      [/if]
+      [if (c.pplVariables->notEmpty())]
+        [indent/]env:
+        [for (v : pipeline::Variable | c.pplVariables)]
+          [if (v.variableKey <> null and v.variableKey <> '')][indent/]  [v.variableKey.trim().replaceAll(':$', '')/]: '[v.variableValue/]'
+          [else][indent/]  '[v.name/]': '[v.value/]'
+          [/if]
+        [/for]
+      [/if]
+    [/let]
+  [else]
+    [indent/]name: 'CI'
+  [/if]
+  [if (pipeline.triggers->notEmpty())]
+    [indent/]on:
+    [for (event : pipeline::Event | pipeline.triggers)][pipeline.renderGitHubTrigger(event, indent.concat('  '))/][/for]
+  [/if]
+  [indent/]jobs:
+  [if (pipeline.stages->notEmpty())]
+    [for (stage : pipeline::Stage | pipeline.stages)][stage.renderGitHubJobs(pipeline, indent.concat('  '))/][/for]
+  [elseif (pipeline.jobs->notEmpty())]
+    [for (job : pipeline::Job | pipeline.jobs)][job.renderGitHubJob(pipeline, null, indent.concat('  '))/][/for]
+  [else]
+    [indent/]  ci:
+    [indent/]    name: CI
+    [indent/]    runs-on: ubuntu-latest
+    [indent/]    steps:
+    [indent/]      - run: 'echo "No steps defined"'
+  [/if]
+[/template]
+
+[template private renderGitHubTrigger(pipeline : pipeline::Pipeline, event : pipeline::Event, indent : String)]
+  [if (event.name.toString() = 'push:' or event.name.toString() = 'trigger:' or event.name.toString() = 'repository_dispatch:')]
+    [indent/]push:
+    [if (event.includedBranches->notEmpty())]
+      [indent/]  branches:
+      [for (b : pipeline::Branch | event.includedBranches)][indent/]    - '[b.name/]'
+      [/for]
+    [/if]
+    [if (event.excludedBranches->notEmpty())]
+      [indent/]  branches-ignore:
+      [for (b : pipeline::Branch | event.excludedBranches)][indent/]    - '[b.name/]'
+      [/for]
+    [/if]
+  [/if]
+  [if (event.name.toString() = 'pr:' or event.name.toString() = 'pull_request:' or event.name.toString() = 'merge_requests:')]
+    [indent/]pull_request:
+  [/if]
+  [if (event.triggerSchedules->notEmpty() or event.name.toString() = 'schedule:' or event.name.toString() = 'cron:')]
+    [indent/]schedule:
+    [for (ts : pipeline::TriggerSchedule | event.triggerSchedules)][indent/]  - cron: '[ts.cronValue/]'
+    [/for]
+  [/if]
+[/template]
+
+[template private renderGitHubJobs(stage : pipeline::Stage, pipeline : pipeline::Pipeline, indent : String)]
+  [for (job : pipeline::Job | stage.jobs)][job.renderGitHubJob(pipeline, stage.displayName, indent)/][/for]
+[/template]
+
+[template private renderGitHubJob(job : pipeline::Job, pipeline : pipeline::Pipeline, stageDisplayName : String, indent : String)]
+  [indent/][job.name.replaceAll('[^A-Za-z0-9_-]', '-').replaceAll('-+', '-')/]:
+  [if (stageDisplayName <> null and stageDisplayName <> '')][indent/]  name: '[stageDisplayName/]'
+  [/if]
+  [indent/]  runs-on: '[if (pipeline.pipelineConfiguration <> null and pipeline.pipelineConfiguration.vmImage <> null)][pipeline.pipelineConfiguration.vmImage.trim().replaceAll(':$', '')/][else]ubuntu-latest[/if]'
+  [for (p : pipeline::ParameterValue | job.jobParameterValues)]
+    [if (p.otherName <> null and p.otherName.trim() <> '')][indent/]  [p.otherName.trim().replaceAll(':$', '')/]: '[p.value/]'
+    [elseif (p.name <> null and p.name.toString() <> 'null')][indent/]  [p.name.toString().trim().replaceAll(':$', '')/]: '[p.value/]'
+    [/if]
+  [/for]
+  [if (job.references->notEmpty())]
+    [indent/]  needs:
+    [for (ref : pipeline::Job | job.references)][indent/]    - [ref.name.replaceAll('[^A-Za-z0-9_-]', '-')/]
+    [/for]
+  [/if]
+  [if (pipeline.stages->notEmpty())]
+    [let stage : pipeline::Stage = pipeline.stages->select(s | s.jobs->includes(job))->first()]
+      [if (stage <> null)]
+        [let idx : Integer = pipeline.stages->indexOf(stage)]
+          [let previous : pipeline::Stage = if (idx > 1) then pipeline.stages->at(idx - 1) else null endif]
+            [if (stage.dependsOn->notEmpty())]
+              [indent/]  needs:
+              [for (dep : pipeline::Stage | stage.dependsOn)][indent/]    - [if (dep.jobs->notEmpty())][dep.jobs->last().name.replaceAll('[^A-Za-z0-9_-]', '-')/][else]ci[/if]
+              [/for]
+            [elseif (previous <> null and previous.jobs->notEmpty())]
+              [indent/]  needs:
+              [indent/]    - [previous.jobs->last().name.replaceAll('[^A-Za-z0-9_-]', '-')/]
+            [/if]
+        [/let][/let]
+      [/if]
+    [/let]
+  [/if]
+  [if (job.steps->notEmpty())]
+    [indent/]  steps:
+    [for (step : pipeline::Step | job.steps)][step.renderGitHubStep(indent.concat('    '))/][/for]
+  [else]
+    [indent/]  steps:
+    [indent/]    - run: 'echo "No steps defined"'
+  [/if]
+[/template]
+
+[template private renderGitHubStep(step : pipeline::Step, indent : String)]
+  [if (step.oclIsTypeOf(pipeline::Script))]
+    [let script : pipeline::Script = step.oclAsType(pipeline::Script)]
+      [if (script.name = 'checkout:' or script.name = 'checkout')]
+        [indent/]- uses: actions/checkout@v4
+      [else]
+        [indent/]- run: '[script.command/]'
+      [/if]
+      [for (child : pipeline::Step | script.subSteps)][child.renderGitHubStep(indent.concat('  '))/][/for]
+    [/let]
+  [else]
+    [let action : pipeline::Action = step.oclAsType(pipeline::Action)]
+      [if (action.actionKeyword <> null and action.actionKeyword.toString() <> 'null' and action.actionKeyword.toString().trim().replaceAll(':$', '') = 'displayName')]
+        [indent/]- name: '[action.actionName/]'
+      [elseif (action.otherKeyword <> null and action.otherKeyword.trim() <> '')]
+        [indent/]- [action.otherKeyword.trim().replaceAll(':$', '')/]: '[action.actionValue/]'
+      [elseif (action.actionKeyword <> null and action.actionKeyword.toString() <> 'null')]
+        [indent/]- [action.actionKeyword.toString().trim().replaceAll(':$', '')/]: '[action.actionValue/]'
+      [/if]
+      [for (child : pipeline::Step | action.subSteps)][child.renderGitHubStep(indent.concat('  '))/][/for]
+    [/let]
+  [/if]
+[/template]

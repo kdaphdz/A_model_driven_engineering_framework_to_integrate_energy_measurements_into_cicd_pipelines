@@ -1,0 +1,133 @@
+[comment encoding = UTF-8 /]
+[module GitLabPipelineGenerator('http://www.esi.uclm/alarcos/gt/pipeline/Pipeline')/]
+
+[**
+ * Generates a GitLab CI configuration from a Pipeline model.
+ * @param pipeline the pipeline model
+ * @main
+ */]
+[template public GitLabPipelineGenerator(pipeline : pipeline::Pipeline)]
+  [file ('.gitlab-ci.yml', overwrite, 'UTF-8')]
+    [pipeline.renderGitLab('')/]
+  [/file]
+[/template]
+
+[template private renderGitLab(pipeline : pipeline::Pipeline, indent : String)]
+  [let image : String = if (pipeline.pipelineConfiguration <> null and pipeline.pipelineConfiguration.vmImage <> null) then (if (pipeline.pipelineConfiguration.vmImage.trim().replaceAll(':$', '') = 'ubuntu-latest') then 'ubuntu:22.04' else pipeline.pipelineConfiguration.vmImage.trim().replaceAll(':$', '') endif) else 'ubuntu:22.04' endif]
+    [indent/]stages:
+    [if (pipeline.stages->notEmpty())]
+      [for (stage : pipeline::Stage | pipeline.stages)][indent/]  - '[stage.name.trim().replaceAll(':$', '')/]'
+      [/for]
+    [else]
+      [indent/]  - build
+    [/if]
+    [if (pipeline.pipelineConfiguration <> null and pipeline.pipelineConfiguration.pplVariables->notEmpty())]
+      [indent/]variables:
+      [for (v : pipeline::Variable | pipeline.pipelineConfiguration.pplVariables)]
+        [if (v.variableKey <> null and v.variableKey <> '')][indent/]  [v.variableKey.trim().replaceAll(':$', '')/]: '[v.variableValue/]'
+        [else][indent/]  '[v.name/]': '[v.value/]'
+        [/if]
+      [/for]
+    [/if]
+    [if (pipeline.pipelineConfiguration <> null and image <> '')]
+      [indent/]default:
+      [indent/]  image: '[image/]'
+    [/if]
+    [if (pipeline.triggers->notEmpty())]
+      [indent/]workflow:
+      [indent/]  rules:
+      [for (event : pipeline::Event | pipeline.triggers)][event.renderGitLabRule(indent.concat('    '))/][/for]
+    [/if]
+    [if (pipeline.stages->notEmpty())]
+      [for (stage : pipeline::Stage | pipeline.stages)][stage.renderGitLabJobs(pipeline, image, indent)/][/for]
+    [elseif (pipeline.jobs->notEmpty())]
+      [for (job : pipeline::Job | pipeline.jobs)][job.renderGitLabJob('build', image, pipeline, null, indent)/][/for]
+    [else]
+      [indent/]ci:
+      [indent/]  stage: build
+      [indent/]  image: '[image/]'
+      [indent/]  script:
+      [indent/]    - 'echo "No steps defined"'
+    [/if]
+  [/let]
+[/template]
+
+[template private renderGitLabRule(event : pipeline::Event, indent : String)]
+  [if (event.name.toString() = 'push:' or event.name.toString() = 'trigger:' or event.name.toString() = 'repository_dispatch:')]
+    [indent/]- if: '$CI_PIPELINE_SOURCE == "push"[for (b : pipeline::Branch | event.includedBranches)] && $CI_COMMIT_BRANCH == "[b.name/]"[/for]'
+  [elseif (event.name.toString() = 'pr:' or event.name.toString() = 'pull_request:' or event.name.toString() = 'merge_requests:')]
+    [indent/]- if: '$CI_PIPELINE_SOURCE == "merge_request_event"[for (b : pipeline::Branch | event.includedBranches)] && $CI_COMMIT_BRANCH == "[b.name/]"[/for]'
+  [elseif (event.triggerSchedules->notEmpty() or event.name.toString() = 'schedule:' or event.name.toString() = 'cron:')]
+    [indent/]- if: '$CI_PIPELINE_SOURCE == "schedule"'
+  [else]
+    [indent/]- if: '$CI_PIPELINE_SOURCE == "[event.name.toString().trim().replaceAll(':$', '')/]"'
+  [/if]
+[/template]
+
+[template private renderGitLabJobs(stage : pipeline::Stage, pipeline : pipeline::Pipeline, image : String, indent : String)]
+  [let stageImage : String = if (stage.vmImage <> null and stage.vmImage <> '') then stage.vmImage.trim().replaceAll(':$', '') else image endif]
+    [for (job : pipeline::Job | stage.jobs)][job.renderGitLabJob(stage.name.trim().replaceAll(':$', ''), stageImage, pipeline, stage.displayName, indent)/][/for]
+  [/let]
+[/template]
+
+[template private renderGitLabJob(job : pipeline::Job, stageName : String, image : String, pipeline : pipeline::Pipeline, stageDisplayName : String, indent : String)]
+  [indent/][job.name.replaceAll('[^A-Za-z0-9_-]', '-').replaceAll('-+', '-')/]:
+  [if (stageDisplayName <> null and stageDisplayName <> '')][indent/]  name: '[stageDisplayName/]'
+  [/if]
+  [indent/]  stage: '[stageName/]'
+  [indent/]  image: '[image/]'
+  [for (p : pipeline::ParameterValue | job.jobParameterValues)]
+    [if (p.otherName <> null and p.otherName.trim() <> '')][indent/]  [p.otherName.trim().replaceAll(':$', '')/]: '[p.value/]'
+    [elseif (p.name <> null and p.name.toString() <> 'null')][indent/]  [p.name.toString().trim().replaceAll(':$', '')/]: '[p.value/]'
+    [/if]
+  [/for]
+  [if (job.references->notEmpty())]
+    [indent/]  dependencies:
+    [for (ref : pipeline::Job | job.references)][indent/]    - [ref.name.replaceAll('[^A-Za-z0-9_-]', '-')/]
+    [/for]
+  [/if]
+  [if (pipeline.stages->notEmpty())]
+    [let stage : pipeline::Stage = pipeline.stages->select(s | s.jobs->includes(job))->first()]
+      [if (stage <> null)]
+        [let idx : Integer = pipeline.stages->indexOf(stage)]
+          [let previous : pipeline::Stage = if (idx > 1) then pipeline.stages->at(idx - 1) else null endif]
+            [if (stage.dependsOn->notEmpty())]
+              [indent/]  needs:
+              [for (dep : pipeline::Stage | stage.dependsOn)][indent/]    - [if (dep.jobs->notEmpty())][dep.jobs->last().name.replaceAll('[^A-Za-z0-9_-]', '-')/][else]ci[/if]
+              [/for]
+            [elseif (previous <> null and previous.jobs->notEmpty())]
+              [indent/]  needs:
+              [indent/]    - [previous.jobs->last().name.replaceAll('[^A-Za-z0-9_-]', '-')/]
+            [/if]
+        [/let][/let]
+      [/if]
+    [/let]
+  [/if]
+  [if (job.steps->notEmpty())]
+    [indent/]  script:
+    [for (step : pipeline::Step | job.steps)][step.renderGitLabStep(indent.concat('    '))/][/for]
+  [else]
+    [indent/]  script:
+    [indent/]    - 'echo "No steps defined"'
+  [/if]
+[/template]
+
+[template private renderGitLabStep(step : pipeline::Step, indent : String)]
+  [if (step.oclIsTypeOf(pipeline::Script))]
+    [let script : pipeline::Script = step.oclAsType(pipeline::Script)]
+      [indent/]- '[script.command/]'
+      [for (child : pipeline::Step | script.subSteps)][child.renderGitLabStep(indent.concat('  '))/][/for]
+    [/let]
+  [else]
+    [let action : pipeline::Action = step.oclAsType(pipeline::Action)]
+      [if (action.actionKeyword <> null and action.actionKeyword.toString() <> 'null' and action.actionKeyword.toString().trim().replaceAll(':$', '') = 'displayName')]
+        [indent/]- name: '[action.actionName/]'
+      [elseif (action.otherKeyword <> null and action.otherKeyword.trim() <> '')]
+        [indent/]- '[action.otherKeyword.trim().replaceAll(':$', '')/] [action.actionValue/]'
+      [else]
+        [indent/]- '[action.actionKeyword.toString().trim().replaceAll(':$', '')/] [action.actionValue/]'
+      [/if]
+      [for (child : pipeline::Step | action.subSteps)][child.renderGitLabStep(indent.concat('  '))/][/for]
+    [/let]
+  [/if]
+[/template]

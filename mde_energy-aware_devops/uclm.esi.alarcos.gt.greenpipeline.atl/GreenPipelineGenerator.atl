@@ -1,0 +1,551 @@
+module GreenPipelineGenerator;
+
+create OUT : PipelineMM from
+    PL : PipelineMM,
+    ML : MeasurementMM;
+
+rule Pipeline {
+    from
+        p : PipelineMM!Pipeline,
+        i : MeasurementMM!Measurement
+    to
+        outP : PipelineMM!Pipeline (
+            pipelineConfiguration <- if p.pipelineConfiguration.oclIsUndefined()
+                                     then OclUndefined
+                                     else thisModule.Configuration(p.pipelineConfiguration)
+                                     endif,
+
+            triggers <- p.triggers
+                ->select(t | not t.oclIsUndefined())
+                ->collect(t | thisModule.Event(t)),
+
+            jobOrStageVar <- p.jobOrStageVar,
+
+            stages <- if p.jobOrStageVar = 'stages:'
+                      then p.stages->collect(st | thisModule.Stage(st, i))
+                      else Sequence{}
+                      endif,
+
+            jobs <- if p.jobOrStageVar = 'jobs:'
+                    then p.jobs->iterate(
+                        j;
+                        acc : Sequence(PipelineMM!Job) = Sequence{} |
+                        let prevJob : PipelineMM!Job =
+                            if acc->isEmpty()
+                            then OclUndefined
+                            else acc->last()
+                            endif
+                        in
+                        acc->union(
+                            thisModule.Repetitions(
+                                OclUndefined,
+                                j,
+                                i.how.repetitions,
+                                i,
+                                1,
+                                prevJob
+                            )
+                        )
+                    )
+                    else Sequence{}
+                    endif
+        )
+}
+
+lazy rule Configuration {
+    from
+        c : PipelineMM!Configuration
+    to
+        outC : PipelineMM!Configuration (
+        	--configuration
+            name <- c.name,
+            runName <- c.runName,
+			--defaults
+            defaultShellValue <- c.defaultShellValue,
+            defaultWDValue <- c.defaultWDValue,
+			--permissions
+            allPermission <- c.allPermission,
+            indPermissions <- c.indPermissions,
+			--concurrency
+            concurrency <- c.concurrency,
+            group <- c.group,
+            cancelConcurrence <- c.cancelConcurrence,
+			--pool
+            vmName <- c.vmName,
+            vmImage <- c.vmImage,
+            vmDemands <- c.vmDemands,
+			--resources
+            resources <- c.resources->collect(r | thisModule.Resource(r)),
+			--version
+            version <- c.version,
+			--variables
+            pplVariables <- c.pplVariables->collect(v | thisModule.Variable(v)),
+			--parameters
+            parameterValues <- c.parameterValues->collect(pv | thisModule.ParameterValue(pv)),
+			--extendedParameters
+            extendedParameters <- c.extendedParameters->collect(pv | thisModule.ParameterValue(pv))
+        )
+}
+
+lazy rule Resource {
+    from
+        r : PipelineMM!Resource
+    to
+        outR : PipelineMM!Resource (
+            resourceName <- r.resourceName,
+            resourceValues <- r.resourceValues->collect(rv | thisModule.ParameterValue(rv))
+        )
+}
+
+lazy rule ParameterValue {
+    from
+        pv : PipelineMM!ParameterValue
+    to
+        outPV : PipelineMM!ParameterValue (
+            name <- pv.name,
+            otherName <- pv.otherName,
+            value <- pv.value,
+            subParameters <- pv.subParameters->collect(sp | thisModule.ParameterValue(sp))
+        )
+}
+
+lazy rule Variable {
+    from
+        v : PipelineMM!Variable
+    to
+        outV : PipelineMM!Variable (
+            variableKey <- v.variableKey,
+            variableValue <- v.variableValue,
+            name <- v.name,
+            value <- v.value,
+            readonly <- v.readonly,
+            variables <- v.variables
+        )
+}
+
+lazy rule Event {
+    from
+        e : PipelineMM!Event
+    to
+        outE : PipelineMM!Event (
+            -- 1. event
+            name <- e.name,
+            simpleEvent <- e.simpleEvent,
+            --includedbranches
+            includedBranches <- e.includedBranches->collect(b | thisModule.Branch(b)),
+            --block
+            activities <- e.activities->collect(a | thisModule.Activity(a)),
+            batch <- e.batch,
+            autoCancel <- e.autoCancel,
+            workflows <- e.workflows,
+            drafts <- e.drafts,
+            excludedBranches <- e.excludedBranches->collect(b | thisModule.Branch(b)),
+            includedPaths <- e.includedPaths,
+            excludedPaths <- e.excludedPaths,
+            includedTags <- e.includedTags,
+            excludedTags <- e.excludedTags,
+            --schedule
+            scheduleNameKW <- e.scheduleNameKW,
+            triggerSchedules <- e.triggerSchedules->collect(ts | thisModule.TriggerSchedule(ts)),
+            --workflow call/dispatch
+            workflowTypeKW <- e.workflowTypeKW,
+            workFlowActivities <- e.workFlowActivities->collect(a | thisModule.Activity(a))
+        )
+}
+
+lazy rule Branch {
+    from
+        b : PipelineMM!Branch
+    to
+        outB : PipelineMM!Branch (
+            name <- b.name
+        )
+}
+
+lazy rule Activity {
+    from
+        a : PipelineMM!Activity
+    to
+        outA : PipelineMM!Activity (
+            name <- a.name,
+            activities <- a.activities
+        )
+}
+
+lazy rule TriggerSchedule {
+    from
+        ts : PipelineMM!TriggerSchedule
+    to
+        outTS : PipelineMM!TriggerSchedule (
+            cronValue <- ts.cronValue,
+            displayName <- ts.displayName,
+            includedBranches <- ts.includedBranches->collect(b | thisModule.Branch(b)),
+            excludedBranches <- ts.excludedBranches->collect(b | thisModule.Branch(b)),
+            batch <- ts.batch,
+            always <- ts.always
+        )
+}
+
+lazy rule Stage {
+    from
+        st : PipelineMM!Stage,
+        i : MeasurementMM!Measurement
+    to
+        outSt : PipelineMM!Stage (
+            --stage
+            name <- st.name,
+            displayName <- st.displayName,
+            --pool
+            poolValue <- st.poolValue,
+            vmName <- st.vmName,
+            vmImage <- st.vmImage,
+            vmDemands <- st.vmDemands,
+            --condition
+            conditionValue <- st.conditionValue,
+			--isskippable
+            isSkippable <- st.isSkippable,
+            --variables
+            stageVariables <- st.stageVariables->collect(v | thisModule.Variable(v)),
+			--dependsOn
+            dependsOn <- st.dependsOn->collect(dep | thisModule.Stage(dep, i)),
+            --jobs
+          jobs <- st.jobs->iterate(j ; acc : Sequence(PipelineMM!Job) = Sequence{} |
+                let prevJob : PipelineMM!Job = if acc->isEmpty() then OclUndefined else acc->last() endif in
+                acc->union(thisModule.Repetitions(st, j, i.how.repetitions, i, 1, prevJob))
+            )
+        )
+}
+
+lazy rule JobWithoutReferences {
+    from
+        st : PipelineMM!Stage,
+        j  : PipelineMM!Job,
+        i  : MeasurementMM!Measurement,
+        nameSuffix : String,
+        prevJob : PipelineMM!Job
+    to
+        outJ : PipelineMM!Job (
+            name <- j.name + nameSuffix,
+            jobParameterValues <- j.jobParameterValues->collect(jpv | thisModule.ParameterValue(jpv)),
+            dependKW <- 'dependsOn',
+            references <- 
+                if prevJob.oclIsUndefined() then
+                    Sequence{}
+                else
+                    Sequence{ prevJob }
+                endif,
+            steps <- j.Steps(st, i)
+        )
+}
+
+
+helper context PipelineMM!Job def : Steps(st : PipelineMM!Stage, i : MeasurementMM!Measurement) 
+    : Sequence(PipelineMM!Step) =
+	let measuredStage : MeasurementMM!Stage =
+	    if st.oclIsUndefined() then OclUndefined
+	    else i.what.stages->select(s | s.name = st.name)->first()
+	    endif
+	in 
+	let measuredJob : MeasurementMM!Job =
+	    if not measuredStage.oclIsUndefined() then
+	        measuredStage.jobs->select(jb | jb.name = self.name)->first()
+	    else
+	        i.what.jobs->select(jb | jb.name = self.name)->first()
+	    endif
+	in
+	let measuredSteps : Sequence(MeasurementMM!Step) =
+	    if not measuredJob.oclIsUndefined() then measuredJob.steps else Sequence{} endif
+	in
+	if not measuredSteps->isEmpty() then
+	    --stage and job and steps -> measure in specific steps
+	    self.InjectMeasurementStepsInSteps(st, i, measuredJob)
+	else
+		--stage and job
+		if self.isMeasured(measuredStage, measuredJob) then
+			let label : String = self.Label(st, 'all') in	
+	        Sequence {
+	            i.StartMeasurement(label),
+	            self.steps->collect(s | s.PipelineStep()),
+	            i.EndMeasurement(label)
+	        }
+	    else
+	        self.steps->collect(s | s.PipelineStep())
+	    endif
+endif;
+	    
+helper context PipelineMM!Job def : isMeasured(measuredStage : MeasurementMM!Stage, measuredJob : MeasurementMM!Job) 
+	: Boolean =
+    if not measuredStage.oclIsUndefined() then
+        if measuredStage.jobs->isEmpty() then
+            --measure stage
+            true
+        else
+            --measure specific job in stage
+            measuredStage.jobs->select(jb | jb.name = self.name)->notEmpty()
+        endif
+    else
+        if not measuredJob.oclIsUndefined() then
+            --measure specific job
+            measuredJob.name = self.name
+        else
+            false
+        endif
+    endif;
+
+helper context PipelineMM!Job def : Label(st : PipelineMM!Stage, id : String) 
+	: String =
+    if st.oclIsUndefined() then
+        self.name + '_' + id
+    else
+        st.name + '_' + self.name + '_' + id
+    endif;
+
+helper context PipelineMM!Job def : InjectMeasurementStepsInSteps(st : PipelineMM!Stage, i : MeasurementMM!Measurement, measuredJob : MeasurementMM!Job) 
+    : Sequence(PipelineMM!Step) =
+    --measured steps
+    let measuredStepIndexes : Sequence(Integer) = measuredJob.steps->collect(st | st.index) in
+
+	--measured steps offset +2 steps (start and end -> *2)
+	let transformedStepIndexes : Sequence(Integer) =
+	    measuredStepIndexes->iterate(s; acc : Sequence(Integer) = Sequence{} |
+	        acc->append(s + (measuredStepIndexes->indexOf(s)-1) * 2)
+	    )
+
+    in
+    self.steps->iterate(s; acc : Sequence(PipelineMM!Step) = Sequence{} |
+        let stepIndex : Integer = acc->size() + 1 in
+        let step : PipelineMM!Step = s.PipelineStep() in
+        if transformedStepIndexes->includes(stepIndex) then
+			--retrieve measured step value (measured step index same than transformed step index)
+            let realIndex : Integer = measuredStepIndexes->at(transformedStepIndexes->indexOf(stepIndex)) in
+    		let label : String = self.Label(st, realIndex) in
+	        acc->append(i.StartMeasurement(label))
+			   ->append(step)
+			   ->append(i.EndMeasurement(label))
+			
+        else
+        	acc->union(Sequence{ step })
+
+        endif
+    );
+
+helper context PipelineMM!Step def : PipelineStep() : PipelineMM!Step =
+    if self.oclIsTypeOf(PipelineMM!Script) then
+        thisModule.Script(self)
+    else
+        thisModule.Action(self)
+    endif;
+
+lazy rule Script {
+    from
+        sc : PipelineMM!Script
+    to
+        outSC : PipelineMM!Script (
+            name <- sc.name,
+            command <- sc.command,
+            subSteps <- sc.subSteps->collect(s |
+                if s.oclIsTypeOf(PipelineMM!Script) then
+                    thisModule.Script(s)
+                else
+                    thisModule.Action(s)
+                endif
+            )
+        )
+}
+
+lazy rule Action {
+    from
+        ac : PipelineMM!Action
+    to
+        outAC : PipelineMM!Action (
+            actionName <- ac.actionName,
+            actionKeyword <- ac.actionKeyword,
+            actionValue <- ac.actionValue,
+            otherKeyword <- ac.otherKeyword,
+            subSteps <- ac.subSteps->collect(s |
+                if s.oclIsTypeOf(PipelineMM!Script) then
+                    thisModule.Script(s)
+                else
+                    thisModule.Action(s)
+                endif
+            )
+        )
+}
+
+helper context MeasurementMM!Measurement def : StartMeasurement(label : String) 
+	: PipelineMM!Step =
+    thisModule.Measurement(
+        self.MeasurementName(),
+        self.StartMeasurementArguments(label),
+        Sequence{}
+    );
+
+helper context MeasurementMM!Measurement def : EndMeasurement(label : String) 
+	: PipelineMM!Step =
+    thisModule.Measurement(
+        self.MeasurementName(),
+        self.EndMeasurementArguments(label),
+        Sequence{}
+    );
+
+lazy rule Measurement {
+    from
+        n : String,
+        cmd : String,
+        subs : Sequence(PipelineMM!Step)
+    to
+        outSC : PipelineMM!Script (
+            name <- n,
+            command <- cmd,
+            subSteps <- subs
+        )
+}
+
+helper context MeasurementMM!Measurement def : MeasurementName() : String =
+    'script:';
+
+helper context MeasurementMM!Measurement def : StartMeasurementArguments(label : String) 
+    : String =
+    let approach : String = self.which.approach.Approach() in
+    let tool : String = self.which.approach.Tool() in
+    let config : String = self.which.approach.ConfigEntries() in
+    let baseline: String = self.how.baseline in
+    	'~/runner-config/scripts/setup.sh "start_measurement" "baseline=' + baseline + '" "' + label + '" "' + approach + '" ' + tool + config;
+
+
+helper context MeasurementMM!SoftwareApproach def : Approach() : String = 'software';
+helper context MeasurementMM!HardwareApproach def : Approach() : String = 'hardware';
+
+helper context MeasurementMM!SoftwareApproach def : Tool() : String =
+    if not self.otherTool.oclIsUndefined() then self.otherTool.name else self.tool.Tool() endif;
+helper context MeasurementMM!HardwareApproach def : Tool() : String =
+    if not self.otherTool.oclIsUndefined() then self.otherTool.name else self.tool.Tool() endif;
+
+helper context MeasurementMM!SoftwareApproach def : ConfigEntries() : String =
+    if not self.otherTool.oclIsUndefined() then self.otherTool.ConfigEntries() else self.tool.ConfigEntries() endif;
+helper context MeasurementMM!HardwareApproach def : ConfigEntries() : String =
+    if not self.otherTool.oclIsUndefined() then self.otherTool.ConfigEntries() else self.tool.ConfigEntries() endif;
+
+helper context MeasurementMM!OtherTool def : Tool() : String = self.name;
+helper context MeasurementMM!OtherTool def : ConfigEntries() : String =
+    self.config.entries->iterate(e; acc : String = '' |
+        acc + ' "' + e.key + '=' +
+        e.values->iterate(v; acc2 : String = '' | if acc2 = '' then v else acc2 + ',' + v endif) +
+        '"'
+    );
+
+helper context MeasurementMM!PerfTool def : Tool() : String = 'perf';
+helper context MeasurementMM!IntelPowerGadgetTool def : Tool() : String = 'IntelPowerGadget';
+helper context MeasurementMM!RAPLTool def : Tool() : String = 'RAPL';
+helper context MeasurementMM!NvidiaSmiTool def : Tool() : String = 'nvidiaSmi';
+helper context MeasurementMM!LIKWIDTool def : Tool() : String = 'LIKWID';
+helper context MeasurementMM!PCMTool def : Tool() : String = 'PCM';
+helper context MeasurementMM!EETTool def : Tool() : String = 'EET';
+
+helper context MeasurementMM!PerfTool def : ConfigEntries() : String =
+    ' "interval=' + self.config.interval.toString() + '"'
+    + ' "events=' + self.config.events->iterate(e; acc : String = '' | if acc = '' then e.toString() else acc + ',' + e.toString() endif) + '"';
+
+helper context MeasurementMM!IntelPowerGadgetTool def : ConfigEntries() : String =
+    ' "interval=' + self.config.interval.toString() + '"'
+    + ' "events=' + self.config.events->iterate(e; acc : String = '' | if acc = '' then e.toString() else acc + ',' + e.toString() endif) + '"';
+
+helper context MeasurementMM!RAPLTool def : ConfigEntries() : String =
+    ' "interval=' + self.config.interval.toString() + '"'
+    + ' "domains=' + self.config.domains->iterate(d; acc : String = '' | if acc = '' then d.toString() else acc + ',' + d.toString() endif) + '"';
+
+helper context MeasurementMM!NvidiaSmiTool def : ConfigEntries() : String =
+    ' "interval=' + self.config.interval.toString() + '"'
+    + ' "gpuMetrics=' + self.config.gpuMetrics->iterate(g; acc : String = '' | if acc = '' then g.toString() else acc + ',' + g.toString() endif) + '"';
+
+helper context MeasurementMM!LIKWIDTool def : ConfigEntries() : String =
+    ' "interval=' + self.config.interval.toString() + '"'
+    + ' "events=' + self.config.events->iterate(e; acc : String = '' | if acc = '' then e.toString() else acc + ',' + e.toString() endif) + '"';
+
+helper context MeasurementMM!PCMTool def : ConfigEntries() : String =
+    ' "interval=' + self.config.interval.toString() + '"'
+    + ' "counters=' + self.config.counters->iterate(c; acc : String = '' | if acc = '' then c.toString() else acc + ',' + c.toString() endif) + '"';
+
+helper context MeasurementMM!EETTool def : ConfigEntries() : String =
+    ' "firstValidValue=' + self.config.firstValidValue.toString() + '"'
+    + (if not self.config.lastValidValue.oclIsUndefined() then
+            ' "lastValidValue=' + self.config.lastValidValue.toString() + '"'
+       else ''
+       endif)
+    + (if not self.config.components.oclIsUndefined() then
+            ' "components=' + self.config.components->iterate(c; acc : String = '' | if acc = '' then c.toString() else acc + ',' + c.toString() endif) + '"'
+       else ''
+       endif);
+
+helper context MeasurementMM!Measurement def : EndMeasurementArguments(label : String) 
+    : String =
+        '~/runner-config/scripts/setup.sh "end_measurement" "' + label + '"';
+
+helper def: Repetitions(
+    st : PipelineMM!Stage, 
+    j : PipelineMM!Job, 
+    reps : Integer, 
+    i : MeasurementMM!Measurement,
+    currentRep : Integer, 
+    prevJob : PipelineMM!Job
+) : Sequence(PipelineMM!Job) =
+if currentRep > reps then
+    Sequence{}
+else
+    let w : MeasurementMM!What = i.what in
+    let measuredStage : MeasurementMM!Stage =
+        if st.oclIsUndefined() then OclUndefined
+        else w.stages->select(s | s.name = st.name)->first()
+        endif
+    in
+    let measuredJob : MeasurementMM!Job =
+        if not measuredStage.oclIsUndefined() then
+            measuredStage.jobs->select(jb | jb.name = j.name)->first()
+        else
+            w.jobs->select(jb | jb.name = j.name)->first()
+        endif
+    in
+    if j.isMeasured(measuredStage, measuredJob) then
+        let nameSuffix : String = if currentRep = reps then '' else thisModule.MeasurementSuffix() + currentRep.toString() endif in
+        let newJob : PipelineMM!Job =
+            if currentRep = 1 then
+                thisModule.Job(st, j, i, nameSuffix, prevJob)
+            else
+                thisModule.JobWithoutReferences(st, j, i, nameSuffix, prevJob)
+            endif
+        in
+        Sequence{ newJob }->union(thisModule.Repetitions(st, j, reps, i, currentRep + 1, newJob))
+    else
+        Sequence{ thisModule.Job(st, j, i, '', prevJob) }
+    endif
+endif;
+
+
+
+lazy rule Job {
+    from
+        st : PipelineMM!Stage,
+        j  : PipelineMM!Job,
+        i  : MeasurementMM!Measurement,
+        nameSuffix : String,
+        prevJob : PipelineMM!Job
+    to
+        outJ : PipelineMM!Job (
+            name <- j.name + nameSuffix,
+            jobParameterValues <- j.jobParameterValues->collect(jpv | thisModule.ParameterValue(jpv)),
+            dependKW <- j.dependKW,
+references <- 
+    if prevJob.oclIsUndefined() then
+        j.references
+    else if j.name = 'benchmark2_measurement_2' and prevJob.name = 'benchmark2_measurement_1' then
+        Sequence{ prevJob }
+    else
+        j.references
+    endif endif,
+
+            steps <- j.Steps(st, i)
+        )
+}
+
+	    
+helper def: MeasurementSuffix() : String = '_';

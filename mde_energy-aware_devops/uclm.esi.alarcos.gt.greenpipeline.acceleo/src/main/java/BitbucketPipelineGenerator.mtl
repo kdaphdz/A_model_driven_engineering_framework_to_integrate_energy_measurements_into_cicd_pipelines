@@ -1,0 +1,103 @@
+[comment encoding = UTF-8 /]
+[module BitbucketPipelineGenerator('http://www.esi.uclm/alarcos/gt/pipeline/Pipeline')/]
+
+[**
+ * Generates Bitbucket Pipelines configuration from a Pipeline model.
+ * @param pipeline the pipeline model
+ * @main
+ */]
+[template public BitbucketPipelineGenerator(pipeline : pipeline::Pipeline)]
+  [file ('bitbucket-pipelines.yml', overwrite, 'UTF-8')]
+    [pipeline.renderBitbucket('')/]
+  [/file]
+[/template]
+
+[template private renderBitbucket(pipeline : pipeline::Pipeline, indent : String)]
+  [let image : String = if (pipeline.pipelineConfiguration <> null and pipeline.pipelineConfiguration.vmImage <> null) then (if (pipeline.pipelineConfiguration.vmImage.trim().replaceAll(':$', '') = 'ubuntu-latest') then 'atlassian/default-image:4' else pipeline.pipelineConfiguration.vmImage.trim().replaceAll(':$', '') endif) else 'atlassian/default-image:4' endif]
+    [indent/]image: '[image/]'
+    [if (pipeline.pipelineConfiguration <> null and pipeline.pipelineConfiguration.pplVariables->notEmpty())]
+      [indent/]variables:
+      [for (v : pipeline::Variable | pipeline.pipelineConfiguration.pplVariables)]
+        [if (v.variableKey <> null and v.variableKey <> '')][indent/]  [v.variableKey.trim().replaceAll(':$', '')/]: '[v.variableValue/]'
+        [else][indent/]  '[v.name/]': '[v.value/]'
+        [/if]
+      [/for]
+    [/if]
+    [indent/]pipelines:
+    [let hasPush : Boolean = pipeline.triggers->exists(e | e.name.toString() = 'push:' or e.name.toString() = 'trigger:' or e.name.toString() = 'repository_dispatch:')]
+      [let hasPr : Boolean = pipeline.triggers->exists(e | e.name.toString() = 'pr:' or e.name.toString() = 'pull_request:' or e.name.toString() = 'merge_requests:')]
+        [let hasSchedule : Boolean = pipeline.triggers->exists(e | e.triggerSchedules->notEmpty() or e.name.toString() = 'schedule:' or e.name.toString() = 'cron:')]
+          [let branches : pipeline::Event = pipeline.triggers->select(e | e.includedBranches->notEmpty())->first()]
+            [if (hasPush or (not hasPr and not hasSchedule and branches = null))]
+              [indent/]  default:
+              [pipeline.renderBitbucketJobs(indent.concat('    '))/]
+            [/if]
+            [if (branches <> null)]
+              [indent/]  branches:
+              [for (b : pipeline::Branch | branches.includedBranches)][indent/]    '[b.name/]':
+                [pipeline.renderBitbucketJobs(indent.concat('      '))/]
+              [/for]
+            [/if]
+            [if (hasPr)]
+              [indent/]  pull-requests:
+              [indent/]    '**':
+              [pipeline.renderBitbucketJobs(indent.concat('      '))/]
+            [/if]
+            [if (hasSchedule)]
+              [indent/]  schedules:
+              [for (event : pipeline::Event | pipeline.triggers)]
+                [if (event.triggerSchedules->notEmpty())]
+                  [for (ts : pipeline::TriggerSchedule | event.triggerSchedules)][indent/]    '[ts.cronValue/]':
+                    [pipeline.renderBitbucketJobs(indent.concat('      '))/]
+                  [/for]
+                [/if]
+              [/for]
+            [/if]
+    [/let][/let][/let][/let]
+  [/let]
+[/template]
+
+[template private renderBitbucketJobs(pipeline : pipeline::Pipeline, indent : String)]
+  [if (pipeline.stages->notEmpty())]
+    [for (stage : pipeline::Stage | pipeline.stages)]
+      [for (job : pipeline::Job | stage.jobs)][job.renderBitbucketStep(stage.displayName, indent)/][/for]
+    [/for]
+  [elseif (pipeline.jobs->notEmpty())]
+    [for (job : pipeline::Job | pipeline.jobs)][job.renderBitbucketStep(null, indent)/][/for]
+  [else]
+    [indent/]- step:
+    [indent/]    name: CI
+    [indent/]    script:
+    [indent/]      - 'echo "No steps defined"'
+  [/if]
+[/template]
+
+[template private renderBitbucketStep(job : pipeline::Job, stageDisplayName : String, indent : String)]
+  [indent/]- step:
+  [if (stageDisplayName <> null and stageDisplayName <> '')][indent/]    name: '[stageDisplayName/]'
+  [/if]
+  [indent/]    script:
+  [if (job.steps->notEmpty())]
+    [for (step : pipeline::Step | job.steps)][step.renderBitbucketScriptStep(indent.concat('      '))/][/for]
+  [else]
+    [indent/]      - 'echo "No steps defined"'
+  [/if]
+[/template]
+
+[template private renderBitbucketScriptStep(step : pipeline::Step, indent : String)]
+  [if (step.oclIsTypeOf(pipeline::Script))]
+    [let script : pipeline::Script = step.oclAsType(pipeline::Script)]
+      [indent/]- '[script.command/]'
+      [for (child : pipeline::Step | script.subSteps)][child.renderBitbucketScriptStep(indent.concat('  '))/][/for]
+    [/let]
+  [else]
+    [let action : pipeline::Action = step.oclAsType(pipeline::Action)]
+      [if (action.actionKeyword <> null and action.actionKeyword.toString() <> 'null' and action.actionKeyword.toString().trim().replaceAll(':$', '') = 'displayName')]
+        [indent/]- name: '[action.actionName/]'
+      [else]
+        [indent/]- '[if (action.otherKeyword <> null and action.otherKeyword.trim() <> '')][action.otherKeyword.trim().replaceAll(':$', '')/] [else][action.actionKeyword.toString().trim().replaceAll(':$', '')/] [/if][action.actionValue/]'
+      [/if]
+      [for (child : pipeline::Step | action.subSteps)][child.renderBitbucketScriptStep(indent.concat('  '))/][/for]
+    [/let]
+  [/if]
+[/template]

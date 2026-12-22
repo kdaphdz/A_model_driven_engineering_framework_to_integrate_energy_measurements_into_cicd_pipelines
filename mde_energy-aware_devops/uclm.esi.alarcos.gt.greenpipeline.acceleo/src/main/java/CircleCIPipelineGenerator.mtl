@@ -1,0 +1,122 @@
+[comment encoding = UTF-8 /]
+[module CircleCIPipelineGenerator('http://www.esi.uclm/alarcos/gt/pipeline/Pipeline')/]
+
+[**
+ * Generates a CircleCI configuration from a Pipeline model.
+ * @param pipeline the pipeline model
+ * @main
+ */]
+[template public CircleCIPipelineGenerator(pipeline : pipeline::Pipeline)]
+  [file ('.circleci/config.yml', overwrite, 'UTF-8')]
+    [pipeline.renderCircleCI('')/]
+  [/file]
+[/template]
+
+[template private renderCircleCI(pipeline : pipeline::Pipeline, indent : String)]
+  [let image : String = if (pipeline.pipelineConfiguration <> null and pipeline.pipelineConfiguration.vmImage <> null) then (if (pipeline.pipelineConfiguration.vmImage.trim().replaceAll(':$', '') = 'ubuntu-latest') then 'cimg/base:stable' else pipeline.pipelineConfiguration.vmImage.trim().replaceAll(':$', '') endif) else 'cimg/base:stable' endif]
+    [indent/]version: 2.1
+    [indent/]jobs:
+    [if (pipeline.stages->notEmpty())]
+      [for (stage : pipeline::Stage | pipeline.stages)]
+        [let stageImage : String = if (stage.vmImage <> null and stage.vmImage <> '') then stage.vmImage.trim().replaceAll(':$', '') else image endif]
+          [for (job : pipeline::Job | stage.jobs)][job.renderCircleCIJob(stageImage, indent.concat('  '))/][/for]
+        [/let]
+      [/for]
+    [elseif (pipeline.jobs->notEmpty())]
+      [for (job : pipeline::Job | pipeline.jobs)][job.renderCircleCIJob(image, indent.concat('  '))/][/for]
+    [else]
+      [indent/]  ci:
+      [indent/]    docker:
+      [indent/]      - image: 'cimg/base:stable'
+      [indent/]    steps:
+      [indent/]      - run: 'echo "No steps defined"'
+    [/if]
+    [indent/]workflows:
+    [indent/]  [if (pipeline.pipelineConfiguration <> null and pipeline.pipelineConfiguration.name <> null)][pipeline.pipelineConfiguration.name.replaceAll('[^A-Za-z0-9_-]', '-').replaceAll('-+', '-').replaceAll('^-', '').replaceAll('-$', '')/][else]ci[/if]:
+    [if (pipeline.triggers->exists(e | e.triggerSchedules->notEmpty() or e.name.toString() = 'schedule:' or e.name.toString() = 'cron:'))]
+      [indent/]    triggers:
+      [for (event : pipeline::Event | pipeline.triggers)]
+        [if (event.triggerSchedules->notEmpty())]
+          [for (ts : pipeline::TriggerSchedule | event.triggerSchedules)]
+            [indent/]      - schedule:
+            [indent/]          cron: '[ts.cronValue/]'
+            [indent/]          filters:
+            [indent/]            branches:
+            [indent/]              only:
+            [for (b : pipeline::Branch | ts.includedBranches)][indent/]                - '[b.name/]'
+            [/for]
+          [/for]
+        [/if]
+      [/for]
+    [/if]
+    [indent/]    jobs:
+    [if (pipeline.stages->notEmpty())]
+      [for (stage : pipeline::Stage | pipeline.stages)]
+        [for (job : pipeline::Job | stage.jobs)][job.renderCircleCIWorkflowJob(pipeline, indent.concat('      '))/][/for]
+      [/for]
+    [elseif (pipeline.jobs->notEmpty())]
+      [for (job : pipeline::Job | pipeline.jobs)][job.renderCircleCIWorkflowJob(pipeline, indent.concat('      '))/][/for]
+    [else]
+      [indent/]      - ci
+    [/if]
+  [/let]
+[/template]
+
+[template private renderCircleCIJob(job : pipeline::Job, image : String, indent : String)]
+  [indent/][job.name.replaceAll('[^A-Za-z0-9_-]', '-').replaceAll('-+', '-')/]:
+  [indent/]  docker:
+  [indent/]    - image: '[image/]'
+  [for (p : pipeline::ParameterValue | job.jobParameterValues)]
+    [if (p.otherName <> null and p.otherName.trim() <> '')][indent/]  [p.otherName.trim().replaceAll(':$', '')/]: '[p.value/]'
+    [elseif (p.name <> null and p.name.toString() <> 'null')][indent/]  [p.name.toString().trim().replaceAll(':$', '')/]: '[p.value/]'
+    [/if]
+  [/for]
+  [indent/]  steps:
+  [if (job.steps->notEmpty())]
+    [for (step : pipeline::Step | job.steps)][step.renderCircleCIStep(indent.concat('    '))/][/for]
+  [else]
+    [indent/]    - run: 'echo "No steps defined"'
+  [/if]
+[/template]
+
+[template private renderCircleCIWorkflowJob(job : pipeline::Job, pipeline : pipeline::Pipeline, indent : String)]
+  [if (job.references->notEmpty())]
+    [indent/]- [job.name.replaceAll('[^A-Za-z0-9_-]', '-').replaceAll('-+', '-')/]:
+    [indent/]    requires:
+    [for (ref : pipeline::Job | job.references)][indent/]      - [ref.name.replaceAll('[^A-Za-z0-9_-]', '-')/]
+    [/for]
+  [else]
+    [let stage : pipeline::Stage = pipeline.stages->select(s | s.jobs->includes(job))->first()]
+      [let idx : Integer = pipeline.stages->indexOf(stage)]
+        [let previous : pipeline::Stage = if (idx > 1) then pipeline.stages->at(idx - 1) else null endif]
+          [let previousName : String = if (previous <> null and previous.jobs->notEmpty()) then previous.jobs->last().name.replaceAll('[^A-Za-z0-9_-]', '-').replaceAll('-+', '-') else '' endif]
+            [if (previousName <> '')]
+              [indent/]- [job.name.replaceAll('[^A-Za-z0-9_-]', '-').replaceAll('-+', '-')/]:
+              [indent/]    requires:
+              [indent/]      - [previousName/]
+            [else]
+              [indent/]- [job.name.replaceAll('[^A-Za-z0-9_-]', '-').replaceAll('-+', '-')/]
+            [/if]
+    [/let][/let][/let][/let]
+  [/if]
+[/template]
+
+[template private renderCircleCIStep(step : pipeline::Step, indent : String)]
+  [if (step.oclIsTypeOf(pipeline::Script))]
+    [let script : pipeline::Script = step.oclAsType(pipeline::Script)]
+      [indent/]- run: '[script.command/]'
+      [for (child : pipeline::Step | script.subSteps)][child.renderCircleCIStep(indent.concat('  '))/][/for]
+    [/let]
+  [else]
+    [let action : pipeline::Action = step.oclAsType(pipeline::Action)]
+      [if (action.actionKeyword <> null and action.actionKeyword.toString() <> 'null' and action.actionKeyword.toString().trim().replaceAll(':$', '') = 'displayName')]
+        [indent/]- name: '[action.actionName/]'
+      [elseif (action.otherKeyword <> null and action.otherKeyword.trim() <> '')]
+        [indent/]- run: '[action.otherKeyword.trim().replaceAll(':$', '')/] [action.actionValue/]'
+      [else]
+        [indent/]- run: '[action.actionKeyword.toString().trim().replaceAll(':$', '')/] [action.actionValue/]'
+      [/if]
+      [for (child : pipeline::Step | action.subSteps)][child.renderCircleCIStep(indent.concat('  '))/][/for]
+    [/let]
+  [/if]
+[/template]

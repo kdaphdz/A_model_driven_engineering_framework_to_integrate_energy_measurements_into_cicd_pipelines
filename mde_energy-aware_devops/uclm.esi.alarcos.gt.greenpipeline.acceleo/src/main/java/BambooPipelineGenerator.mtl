@@ -1,0 +1,94 @@
+[comment encoding = UTF-8 /]
+[module BambooPipelineGenerator('http://www.esi.uclm/alarcos/gt/pipeline/Pipeline')/]
+
+[**
+ * Generates Bamboo YAML specs from a Pipeline model.
+ * @param pipeline the pipeline model
+ * @main
+ */]
+[template public BambooPipelineGenerator(pipeline : pipeline::Pipeline)]
+  [file ('bamboo-specs/bamboo.yml', overwrite, 'UTF-8')]
+    [pipeline.renderBamboo('')/]
+  [/file]
+[/template]
+
+[template private renderBamboo(pipeline : pipeline::Pipeline, indent : String)]
+  [indent/]---
+  [indent/]version: 1
+  [indent/]plan:
+  [indent/]  projectKey: GT
+  [indent/]  key: [if (pipeline.pipelineConfiguration <> null and pipeline.pipelineConfiguration.name <> null)][pipeline.pipelineConfiguration.name.replaceAll('[^A-Za-z0-9_-]', '-').replaceAll('-+', '-').replaceAll('^-', '').replaceAll('-$', '')/][else]ci[/if]
+  [indent/]  name: '[if (pipeline.pipelineConfiguration <> null and pipeline.pipelineConfiguration.name <> null)][pipeline.pipelineConfiguration.name/][else]CI[/if]'
+  [if (pipeline.triggers->notEmpty())]
+    [indent/]  triggers:
+    [for (event : pipeline::Event | pipeline.triggers)]
+      [if (event.name.toString() = 'push:' or event.name.toString() = 'trigger:')]
+        [indent/]    - push
+      [elseif (event.name.toString() = 'pr:' or event.name.toString() = 'pull_request:' or event.name.toString() = 'merge_requests:')]
+        [indent/]    - pullRequest
+      [elseif (event.triggerSchedules->notEmpty() or event.name.toString() = 'schedule:' or event.name.toString() = 'cron:')]
+        [indent/]    - scheduled
+      [/if]
+    [/for]
+  [/if]
+  [if (pipeline.pipelineConfiguration <> null and pipeline.pipelineConfiguration.pplVariables->notEmpty())]
+    [indent/]  variables:
+    [for (v : pipeline::Variable | pipeline.pipelineConfiguration.pplVariables)]
+      [if (v.variableKey <> null and v.variableKey <> '')][indent/]    [v.variableKey.trim().replaceAll(':$', '')/]: '[v.variableValue/]'
+      [else][indent/]    '[v.name/]': '[v.value/]'
+      [/if]
+    [/for]
+  [/if]
+  [indent/]  stages:
+  [if (pipeline.stages->notEmpty())]
+    [for (stage : pipeline::Stage | pipeline.stages)][stage.renderBambooStage(indent.concat('    '))/][/for]
+  [else]
+    [indent/]    - default:
+    [indent/]        jobs:
+    [if (pipeline.jobs->notEmpty())]
+      [for (job : pipeline::Job | pipeline.jobs)][job.renderBambooJob(indent.concat('          '))/][/for]
+    [else]
+      [indent/]          - ci:
+      [indent/]              tasks:
+      [indent/]                - script:
+      [indent/]                    - 'echo "No steps defined"'
+    [/if]
+  [/if]
+[/template]
+
+[template private renderBambooStage(stage : pipeline::Stage, indent : String)]
+  [indent/]- [stage.name.replaceAll('[^A-Za-z0-9_-]', '-').replaceAll('-+', '-')/]:
+  [indent/]    jobs:
+  [for (job : pipeline::Job | stage.jobs)][job.renderBambooJob(indent.concat('      '))/][/for]
+[/template]
+
+[template private renderBambooJob(job : pipeline::Job, indent : String)]
+  [indent/]- [job.name.replaceAll('[^A-Za-z0-9_-]', '-').replaceAll('-+', '-')/]:
+  [indent/]    tasks:
+  [if (job.steps->notEmpty())]
+    [for (step : pipeline::Step | job.steps)][step.renderBambooStep(indent.concat('      '))/][/for]
+  [else]
+    [indent/]      - script:
+    [indent/]          - 'echo "No steps defined"'
+  [/if]
+[/template]
+
+[template private renderBambooStep(step : pipeline::Step, indent : String)]
+  [if (step.oclIsTypeOf(pipeline::Script))]
+    [let script : pipeline::Script = step.oclAsType(pipeline::Script)]
+      [indent/]- script:
+      [indent/]    - '[script.command/]'
+      [for (child : pipeline::Step | script.subSteps)][child.renderBambooStep(indent.concat('  '))/][/for]
+    [/let]
+  [else]
+    [let action : pipeline::Action = step.oclAsType(pipeline::Action)]
+      [if (action.actionKeyword <> null and action.actionKeyword.toString() <> 'null' and action.actionKeyword.toString().trim().replaceAll(':$', '') = 'displayName')]
+        [indent/]- name: '[action.actionName/]'
+      [else]
+        [indent/]- script:
+        [indent/]    - '[if (action.otherKeyword <> null and action.otherKeyword.trim() <> '')][action.otherKeyword.trim().replaceAll(':$', '')/] [else][action.actionKeyword.toString().trim().replaceAll(':$', '')/] [/if][action.actionValue/]'
+      [/if]
+      [for (child : pipeline::Step | action.subSteps)][child.renderBambooStep(indent.concat('  '))/][/for]
+    [/let]
+  [/if]
+[/template]
